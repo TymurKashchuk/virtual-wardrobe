@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using Wardrobe.Api.Middleware;
 using Wardrobe.Api.Services;
 using Wardrobe.Application;
 using Wardrobe.Application.Common.Interfaces;
@@ -106,6 +107,8 @@ else
     app.UseHsts();
 }
 
+app.UseMiddleware<RequestCancellationMiddleware>();
+
 app.Use(async (context, next) =>
 {
     context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
@@ -115,7 +118,10 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseCors("FrontendPolicy");
 app.UseRateLimiter();
