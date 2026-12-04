@@ -118,8 +118,7 @@ public static class OutfitRecommendationEngine
             outerwears,
             requireOuterwearAnchor,
             itemUsageCounts,
-            options,
-            effectiveBeamWidth);
+            options);
 
         var finalPool = ExpandWithAccessories(
             withOuterwearBeam,
@@ -248,8 +247,7 @@ public static class OutfitRecommendationEngine
         List<Item> slotItems,
         bool requireSlot,
         IReadOnlyDictionary<Guid, int> itemUsageCounts,
-        RecommendationOptions options,
-        int beamWidth)
+        RecommendationOptions options)
     {
         if (slotItems.Count == 0)
         {
@@ -278,7 +276,7 @@ public static class OutfitRecommendationEngine
             }
         }
 
-        return TakeTopBeam(next, beamWidth);
+        return next;
     }
 
     private static List<ScoredOutfitCandidate> ExpandWithAccessories(
