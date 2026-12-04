@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, Pencil, Trash2, X } from 'lucide-react'
+import { ImagePlus, Pencil, Sparkles, Trash2, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemPhotoPath } from '../api/items'
 import {
@@ -256,6 +257,15 @@ export function ItemDetailModal({
                   {error}
                 </div>
               )}
+
+              <Link
+                to={`/recommendations?anchorItemId=${item.id}`}
+                onClick={onClose}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                Підібрати образ з цією річчю
+              </Link>
 
               <div className="border-t border-slate-100 pt-3">
                 {!confirmDelete ? (
