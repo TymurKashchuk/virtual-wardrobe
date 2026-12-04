@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { RecommendationsPage } from './pages/RecommendationsPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { WardrobePage } from './pages/WardrobePage'
 
@@ -21,6 +22,7 @@ export function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route path="/wardrobe" element={<WardrobePage />} />
+            <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
 

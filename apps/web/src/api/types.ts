@@ -198,3 +198,26 @@ export interface WardrobeSummaryDto {
   maxItemsLimit: number
   categories: CategorySummaryDto[]
 }
+
+export interface RecommendationRequest {
+  style?: ClothingStyle | null
+  anchorItemId?: string | null
+  excludeHashes?: string[]
+  count?: number
+}
+
+export interface RecommendedOutfitDto {
+  combinationHash: string
+  score: number
+  colorHarmonyScore: number
+  styleUnityScore: number
+  freshnessScore: number
+  explanation: string
+  items: ItemDto[]
+}
+
+export interface RecommendationResponse {
+  outfits: RecommendedOutfitDto[]
+  missingRequirements: string[]
+  hasMore: boolean
+}

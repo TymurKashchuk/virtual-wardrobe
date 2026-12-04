@@ -1,0 +1,341 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  Pin,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ApiError } from '../api/client'
+import {
+  CLOTHING_STYLE_LABELS,
+  type ClothingStyle,
+  type RecommendedOutfitDto,
+} from '../api/types'
+import { RecommendedOutfitCard } from '../components/RecommendedOutfitCard'
+import { SaveRecommendationModal } from '../components/SaveRecommendationModal'
+import { useGenerateRecommendations } from '../hooks/useRecommendationsQueries'
+
+export function RecommendationsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const anchorItemId = searchParams.get('anchorItemId')
+
+  const [selectedStyle, setSelectedStyle] = useState<ClothingStyle | null>(null)
+  const [outfits, setOutfits] = useState<RecommendedOutfitDto[]>([])
+  const [missingRequirements, setMissingRequirements] = useState<string[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [seenHashes, setSeenHashes] = useState<string[]>([])
+  const [savedHashes, setSavedHashes] = useState<Set<string>>(() => new Set())
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [saveTarget, setSaveTarget] = useState<{
+    outfit: RecommendedOutfitDto
+    asFavorite: boolean
+  } | null>(null)
+
+  const { mutate: generate, isPending } = useGenerateRecommendations()
+  const requestSeqRef = useRef(0)
+
+  const runGenerate = useCallback(
+    (
+      style: ClothingStyle | null,
+      anchorId: string | null,
+      excludeHashes: string[],
+    ) => {
+      const seq = ++requestSeqRef.current
+
+      generate(
+        {
+          style,
+          anchorItemId: anchorId,
+          excludeHashes: excludeHashes.length > 0 ? excludeHashes : undefined,
+          count: 5,
+        },
+        {
+          onSuccess: (response) => {
+            if (seq !== requestSeqRef.current) {
+              return
+            }
+
+            setErrorMessage(null)
+            setOutfits(response.outfits)
+            setMissingRequirements(response.missingRequirements)
+            setHasMore(response.hasMore)
+
+            const newHashes = response.outfits.map((o) => o.combinationHash)
+            setSeenHashes(
+              Array.from(new Set([...excludeHashes, ...newHashes])),
+            )
+          },
+          onError: (err) => {
+            if (seq !== requestSeqRef.current) {
+              return
+            }
+
+            setOutfits([])
+            setMissingRequirements([])
+            setHasMore(false)
+            setErrorMessage(
+              err instanceof ApiError
+                ? err.message
+                : 'Не вдалося згенерувати рекомендації. Перевірте підключення до API.',
+            )
+          },
+        },
+      )
+    },
+    [generate],
+  )
+
+  useEffect(() => {
+    runGenerate(selectedStyle, anchorItemId, [])
+  }, [selectedStyle, anchorItemId, runGenerate])
+
+  const handleStyleChange = (style: ClothingStyle | null) => {
+    if (style === selectedStyle) {
+      return
+    }
+    setSelectedStyle(style)
+    setSeenHashes([])
+  }
+
+  const handleClearAnchor = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('anchorItemId')
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleDismiss = (combinationHash: string) => {
+    setOutfits((prev) =>
+      prev.filter((o) => o.combinationHash !== combinationHash),
+    )
+    setSeenHashes((prev) =>
+      prev.includes(combinationHash) ? prev : [...prev, combinationHash],
+    )
+  }
+
+  const handleSaved = (combinationHash: string) => {
+    setSavedHashes((prev) => {
+      const next = new Set(prev)
+      next.add(combinationHash)
+      return next
+    })
+  }
+
+  const handleLoadMore = () => {
+    runGenerate(selectedStyle, anchorItemId, seenHashes)
+  }
+
+  const handleRestart = () => {
+    setSeenHashes([])
+    runGenerate(selectedStyle, anchorItemId, [])
+  }
+
+  const anchorItemName = anchorItemId
+    ? outfits[0]?.items.find((i) => i.id === anchorItemId)?.name
+    : undefined
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/wardrobe"
+              aria-label="Назад до шафи"
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">
+                Рекомендації образів
+              </h1>
+              <p className="text-xs text-slate-500">
+                Автоматичний підбір комбінацій із вашої шафи
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={isPending || missingRequirements.length > 0 || !hasMore}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isPending ? 'animate-spin' : ''}`}
+            />
+            Інші варіанти
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleStyleChange(null)}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              selectedStyle === null
+                ? 'bg-slate-900 text-white'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            Усі стилі
+          </button>
+
+          {Object.entries(CLOTHING_STYLE_LABELS).map(([value, label]) => {
+            const numericStyle = Number(value) as ClothingStyle
+            const active = selectedStyle === numericStyle
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => handleStyleChange(numericStyle)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+
+        {anchorItemId && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <div className="flex items-center gap-2">
+              <Pin className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                {anchorItemName
+                  ? `Образи підібрано з річчю «${anchorItemName}»`
+                  : 'Образи підібрано навколо обраної речі'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearAnchor}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-amber-800 hover:bg-amber-100"
+            >
+              <X className="h-3.5 w-3.5" />
+              Скинути
+            </button>
+          </div>
+        )}
+
+        {isPending && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-72 animate-pulse rounded-2xl bg-slate-200"
+              />
+            ))}
+          </div>
+        )}
+
+        {!isPending && errorMessage && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {!isPending && !errorMessage && missingRequirements.length > 0 && (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+            <Sparkles className="h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm font-semibold text-slate-900">
+              Поки недостатньо речей для підбору образів
+            </p>
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              {missingRequirements.map((req) => (
+                <li key={req}>• {req}</li>
+              ))}
+            </ul>
+            <Link
+              to="/wardrobe"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+            >
+              Перейти до шафи
+            </Link>
+          </div>
+        )}
+
+        {!isPending &&
+          !errorMessage &&
+          missingRequirements.length === 0 &&
+          outfits.length === 0 && (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+              <Sparkles className="h-10 w-10 text-slate-300" />
+              <p className="mt-3 text-sm font-semibold text-slate-900">
+                {seenHashes.length > 0
+                  ? 'Ви переглянули всі доступні варіанти'
+                  : 'Не вдалося знайти сумісні комбінації'}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {seenHashes.length > 0
+                  ? 'Можете скинути історію перегляду або змінити фільтр стилю.'
+                  : 'Спробуйте обрати інший стиль або додати більше речей у шафу.'}
+              </p>
+              {seenHashes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Показати знову
+                </button>
+              )}
+            </div>
+          )}
+
+        {!isPending && outfits.length > 0 && (
+          <>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {outfits.map((outfit) => (
+                <RecommendedOutfitCard
+                  key={outfit.combinationHash}
+                  outfit={outfit}
+                  isSaved={savedHashes.has(outfit.combinationHash)}
+                  onSave={(target, asFavorite) =>
+                    setSaveTarget({ outfit: target, asFavorite })
+                  }
+                  onDismiss={handleDismiss}
+                />
+              ))}
+            </div>
+
+            {hasMore && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={handleLoadMore}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-medium text-slate-700 shadow-xs hover:bg-slate-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Показати інші варіанти
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {saveTarget && (
+        <SaveRecommendationModal
+          outfit={saveTarget.outfit}
+          defaultFavorite={saveTarget.asFavorite}
+          defaultStyle={selectedStyle}
+          onSaved={handleSaved}
+          onClose={() => setSaveTarget(null)}
+        />
+      )}
+    </div>
+  )
+}
