@@ -5,6 +5,7 @@ using Wardrobe.Application.Common.Interfaces;
 using Wardrobe.Application.Items.Services;
 using Wardrobe.Application.Outfits.Services;
 using Wardrobe.Application.Profile.Services;
+using Wardrobe.Application.Recommendations.Services;
 
 namespace Wardrobe.Application;
 
@@ -17,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IItemService, ItemService>();
         services.AddScoped<IOutfitService, OutfitService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IRecommendationService, RecommendationService>();
 
         return services;
     }
