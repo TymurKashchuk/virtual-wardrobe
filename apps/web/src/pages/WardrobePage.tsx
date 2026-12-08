@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LogOut, Plus, RotateCcw, Search, Shirt, Sparkles, User } from 'lucide-react'
+import { Layers, LogOut, Plus, RotateCcw, Search, Shirt, Sparkles, User } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ItemDto } from '../api/types'
 import { AddItemModal } from '../components/AddItemModal'
@@ -92,6 +92,13 @@ export function WardrobePage() {
               <Plus className="h-3.5 w-3.5" />
               Додати річ
             </button>
+            <Link
+              to="/outfits"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Мої образи
+            </Link>
             <Link
               to="/recommendations"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
