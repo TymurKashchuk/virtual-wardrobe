@@ -90,6 +90,10 @@ public class OutfitService : IOutfitService
                     .Where(k => k != null)
                     .Select(k => k!)
                     .ToList(),
+                o.OutfitItems
+                    .OrderBy(oi => oi.Position)
+                    .Select(oi => oi.ItemId)
+                    .ToList(),
                 o.CreatedAt,
                 o.UpdatedAt
             ))
@@ -284,6 +288,10 @@ public class OutfitService : IOutfitService
                     .Select(oi => oi.Item!.ThumbKey)
                     .Where(k => k != null)
                     .Select(k => k!)
+                    .ToList(),
+                o.OutfitItems
+                    .OrderBy(oi => oi.Position)
+                    .Select(oi => oi.ItemId)
                     .ToList(),
                 o.CreatedAt,
                 o.UpdatedAt

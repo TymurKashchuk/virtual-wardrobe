@@ -185,6 +185,7 @@ public class OutfitServiceTests
         Assert.Equal(2, outfitsWithShoes.Count);
         Assert.Single(outfitsWithTop);
         Assert.Equal(office.Id, outfitsWithTop[0].Id);
+        Assert.Equal([top.Id, bottom.Id, shoes.Id], outfitsWithTop[0].ItemIds);
         Assert.Contains(outfitsWithShoes, o => o.Id == party.Id);
     }
 }
