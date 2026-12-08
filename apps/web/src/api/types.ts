@@ -143,6 +143,7 @@ export interface OutfitSummaryDto {
   source: OutfitSource
   itemsCount: number
   itemThumbKeys: string[]
+  itemIds: string[]
   createdAt: string
   updatedAt: string
 }
