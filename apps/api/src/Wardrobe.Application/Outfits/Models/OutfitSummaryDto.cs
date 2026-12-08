@@ -10,6 +10,7 @@ public record OutfitSummaryDto(
     OutfitSource Source,
     int ItemsCount,
     IReadOnlyList<string> ItemThumbKeys,
+    IReadOnlyList<Guid> ItemIds,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt
 );
