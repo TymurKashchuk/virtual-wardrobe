@@ -1,10 +1,9 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { ArrowLeft, Camera, KeyRound, LogOut, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Camera, KeyRound, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { getAvatarPath } from '../api/profile'
+import { AppHeader } from '../components/AppHeader'
 import { AuthImage } from '../components/AuthImage'
-import { useAuth } from '../context/useAuth'
 import {
   useChangePassword,
   useDeleteAccount,
@@ -18,7 +17,6 @@ const MAX_AVATAR_BYTES = 10 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export function ProfilePage() {
-  const { logout } = useAuth()
   const { data: profile, isLoading, isError } = useProfile()
 
   const updateProfileMutation = useUpdateProfile()
@@ -131,26 +129,7 @@ export function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <Link
-            to="/wardrobe"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            До шафи
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Вийти
-          </button>
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
         <h1 className="text-xl font-bold tracking-tight">Профіль</h1>

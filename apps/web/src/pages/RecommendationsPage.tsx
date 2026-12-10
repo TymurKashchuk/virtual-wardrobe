@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
-  ArrowLeft,
-  Layers,
   Pin,
   RefreshCw,
   RotateCcw,
@@ -16,6 +14,7 @@ import {
   type ClothingStyle,
   type RecommendedOutfitDto,
 } from '../api/types'
+import { AppHeader } from '../components/AppHeader'
 import { RecommendedOutfitCard } from '../components/RecommendedOutfitCard'
 import { SaveRecommendationModal } from '../components/SaveRecommendationModal'
 import { useGenerateRecommendations } from '../hooks/useRecommendationsQueries'
@@ -140,50 +139,31 @@ export function RecommendationsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/wardrobe"
-              aria-label="Назад до шафи"
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight">
-                Рекомендації образів
-              </h1>
-              <p className="text-xs text-slate-500">
-                Автоматичний підбір комбінацій із вашої шафи
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              to="/outfits"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Мої образи
-            </Link>
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              disabled={isPending || missingRequirements.length > 0 || !hasMore}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isPending ? 'animate-spin' : ''}`}
-              />
-              Інші варіанти
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        actions={
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={isPending || missingRequirements.length > 0 || !hasMore}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isPending ? 'animate-spin' : ''}`}
+            />
+            Інші варіанти
+          </button>
+        }
+      />
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-5">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight">
+            Рекомендації образів
+          </h1>
+          <p className="text-xs text-slate-500">
+            Автоматичний підбір комбінацій із вашої шафи
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

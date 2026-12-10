@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, Pencil, Sparkles, Trash2, X } from 'lucide-react'
+import { ImagePlus, Layers, Pencil, Sparkles, Star, Trash2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemPhotoPath } from '../api/items'
@@ -10,7 +10,7 @@ import {
   type ColorDto,
   type ItemDto,
 } from '../api/types'
-import { useDeleteItem, useUpdateItem } from '../hooks/useWardrobeQueries'
+import { useDeleteItem, useItemOutfits, useUpdateItem } from '../hooks/useWardrobeQueries'
 import { AuthImage } from './AuthImage'
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
@@ -35,6 +35,9 @@ export function ItemDetailModal({
   const updateItemMutation = useUpdateItem()
 
   const [isEditing, setIsEditing] = useState(false)
+  const { data: itemOutfits, isLoading: isOutfitsLoading } = useItemOutfits(
+    isEditing ? undefined : item.id,
+  )
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [photoVersion, setPhotoVersion] = useState(1)
@@ -252,6 +255,34 @@ export function ItemDetailModal({
                 </p>
               )}
 
+              {(isOutfitsLoading || (itemOutfits && itemOutfits.length > 0)) && (
+                <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <Layers className="h-3.5 w-3.5" />
+                    Використовується в образах
+                  </p>
+                  {isOutfitsLoading ? (
+                    <div className="h-7 w-40 animate-pulse rounded-full bg-slate-100" />
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {itemOutfits?.map((outfit) => (
+                        <Link
+                          key={outfit.id}
+                          to="/outfits"
+                          onClick={onClose}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                        >
+                          {outfit.isFavorite && (
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                          )}
+                          <span>{outfit.name}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                   {error}
@@ -289,11 +320,25 @@ export function ItemDetailModal({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50 p-3">
-                    <span className="text-xs font-medium text-red-800">
-                      Видалити цю річ назавжди?
-                    </span>
-                    <div className="flex gap-2">
+                  <div className="space-y-2.5 rounded-xl bg-red-50 p-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-red-800">
+                        Видалити цю річ назавжди?
+                      </p>
+                      {itemOutfits && itemOutfits.length > 0 && (
+                        <p className="text-[11px] leading-relaxed text-red-700">
+                          Річ використовується в образах:{' '}
+                          <span className="font-medium">
+                            {itemOutfits.map((o) => o.name).join(', ')}
+                          </span>
+                          . Після видалення вона зникне з них
+                          {itemOutfits.some((o) => o.itemsCount <= 2)
+                            ? ', а образи з менш ніж 2 речами будуть видалені.'
+                            : '.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}

@@ -5,6 +5,7 @@ import type {
   ColorDto,
   ItemDto,
   ItemFilterParams,
+  OutfitSummaryDto,
   PagedResult,
   WardrobeSummaryDto,
 } from './types'
@@ -109,6 +110,10 @@ export function updateItem(
 
 export function getWardrobeSummary(): Promise<WardrobeSummaryDto> {
   return apiFetch<WardrobeSummaryDto>('/api/v1/items/summary')
+}
+
+export function getItemOutfits(id: string): Promise<OutfitSummaryDto[]> {
+  return apiFetch<OutfitSummaryDto[]>(`/api/v1/items/${id}/outfits`)
 }
 
 export function deleteItem(id: string): Promise<void> {

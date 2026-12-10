@@ -9,6 +9,7 @@ import {
   deleteItem,
   getCategories,
   getColors,
+  getItemOutfits,
   getItems,
   getWardrobeSummary,
   updateItem,
@@ -60,6 +61,14 @@ export function useWardrobeSummary() {
   })
 }
 
+export function useItemOutfits(itemId: string | undefined) {
+  return useQuery({
+    queryKey: ['item-outfits', itemId],
+    queryFn: () => getItemOutfits(itemId!),
+    enabled: Boolean(itemId),
+  })
+}
+
 export function useCreateItem() {
   const queryClient = useQueryClient()
 
@@ -86,6 +95,8 @@ export function useUpdateItem() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['items'] })
       void queryClient.invalidateQueries({ queryKey: ['items-summary'] })
+      void queryClient.invalidateQueries({ queryKey: ['item-outfits'] })
+      void queryClient.invalidateQueries({ queryKey: ['outfits'] })
     },
   })
 }
@@ -98,6 +109,8 @@ export function useDeleteItem() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['items'] })
       void queryClient.invalidateQueries({ queryKey: ['items-summary'] })
+      void queryClient.invalidateQueries({ queryKey: ['item-outfits'] })
+      void queryClient.invalidateQueries({ queryKey: ['outfits'] })
     },
   })
 }
