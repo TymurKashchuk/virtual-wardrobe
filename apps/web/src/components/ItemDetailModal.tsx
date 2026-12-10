@@ -320,11 +320,25 @@ export function ItemDetailModal({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50 p-3">
-                    <span className="text-xs font-medium text-red-800">
-                      Видалити цю річ назавжди?
-                    </span>
-                    <div className="flex gap-2">
+                  <div className="space-y-2.5 rounded-xl bg-red-50 p-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-red-800">
+                        Видалити цю річ назавжди?
+                      </p>
+                      {itemOutfits && itemOutfits.length > 0 && (
+                        <p className="text-[11px] leading-relaxed text-red-700">
+                          Річ використовується в образах:{' '}
+                          <span className="font-medium">
+                            {itemOutfits.map((o) => o.name).join(', ')}
+                          </span>
+                          . Після видалення вона зникне з них
+                          {itemOutfits.some((o) => o.itemsCount <= 2)
+                            ? ', а образи з менш ніж 2 речами будуть видалені.'
+                            : '.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}
