@@ -7,7 +7,7 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { CLOTHING_STYLE_LABELS, type ClothingStyle } from '../api/types'
 import { OutfitCard } from '../components/OutfitCard'
@@ -19,12 +19,24 @@ import {
 } from '../hooks/useOutfitsQueries'
 
 export function OutfitsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const onlyFavorites = searchParams.get('favorites') === '1'
+
   const [searchInput, setSearchInput] = useState('')
-  const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [selectedStyle, setSelectedStyle] = useState<ClothingStyle | null>(null)
   const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  const setOnlyFavorites = (nextFavorites: boolean) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextFavorites) {
+      next.set('favorites', '1')
+    } else {
+      next.delete('favorites')
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   const debouncedSearch = useDebouncedValue(searchInput, 300)
 
