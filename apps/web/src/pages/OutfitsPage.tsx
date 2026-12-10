@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import {
-  ArrowLeft,
   Layers,
   RotateCcw,
   Search,
@@ -10,6 +9,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { CLOTHING_STYLE_LABELS, type ClothingStyle } from '../api/types'
+import { AppHeader } from '../components/AppHeader'
 import { OutfitCard } from '../components/OutfitCard'
 import { OutfitDetailModal } from '../components/OutfitDetailModal'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
@@ -91,34 +91,17 @@ export function OutfitsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/wardrobe"
-              aria-label="До шафи"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">До шафи</span>
-            </Link>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight">Мої образи</h1>
-              <p className="text-xs text-slate-500">Збережено: {totalCount}</p>
-            </div>
-          </div>
-
-          <Link
-            to="/recommendations"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            Підібрати образ
-          </Link>
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">
+              {onlyFavorites ? 'Обрані образи' : 'Мої образи'}
+            </h1>
+            <p className="text-xs text-slate-500">Знайдено: {totalCount}</p>
+          </div>
+        </div>
         {/* Search & Favorites toggle */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
