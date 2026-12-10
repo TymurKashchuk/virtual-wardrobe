@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Layers, LogOut, Plus, RotateCcw, Search, Shirt, Sparkles, User } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Plus, RotateCcw, Search, Shirt } from 'lucide-react'
 import type { ItemDto } from '../api/types'
 import { AddItemModal } from '../components/AddItemModal'
+import { AppHeader } from '../components/AppHeader'
 import { ItemCard } from '../components/ItemCard'
 import { ItemDetailModal } from '../components/ItemDetailModal'
 import { WardrobeSummaryBar } from '../components/WardrobeSummaryBar'
-import { useAuth } from '../context/useAuth'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
   useCategories,
@@ -20,8 +19,6 @@ function toggleId(list: number[], id: number): number[] {
 }
 
 export function WardrobePage() {
-  const { user, logout } = useAuth()
-
   const [selectedCategories, setSelectedCategories] = useState<number[]>([])
   const [selectedColors, setSelectedColors] = useState<number[]>([])
   const [searchInput, setSearchInput] = useState('')
@@ -73,59 +70,26 @@ export function WardrobePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">Моя шафа</h1>
-            {user && (
-              <p className="text-xs text-slate-500">
-                {user.displayName} · {totalCount} речей
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAddOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Додати річ
-            </button>
-            <Link
-              to="/outfits"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Мої образи
-            </Link>
-            <Link
-              to="/recommendations"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              Підібрати образ
-            </Link>
-            <Link
-              to="/profile"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <User className="h-3.5 w-3.5" />
-              Профіль
-            </Link>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Вийти
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        actions={
+          <button
+            type="button"
+            onClick={() => setIsAddOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Додати річ
+          </button>
+        }
+      />
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">Моя шафа</h1>
+            <p className="text-xs text-slate-500">Показано: {totalCount} речей</p>
+          </div>
+        </div>
         {summary && (
           <WardrobeSummaryBar
             summary={summary}
