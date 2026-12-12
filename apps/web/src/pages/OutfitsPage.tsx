@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Layers,
+  Plus,
   RotateCcw,
   Search,
   Sparkles,
@@ -91,7 +92,17 @@ export function OutfitsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
+      <AppHeader
+        actions={
+          <Link
+            to="/outfits/new"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Створити образ</span>
+          </Link>
+        }
+      />
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-5">
         <div className="flex items-center justify-between gap-3">
@@ -245,15 +256,24 @@ export function OutfitsPage() {
                   У вас поки немає збережених образів
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Згенеруйте перший лук на основі вашої шафи та збережіть його сюди.
+                  Складіть образ вручну в конструкторі або згенеруйте рекомендації на основі вашої шафи.
                 </p>
-                <Link
-                  to="/recommendations"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  Підібрати перший образ
-                </Link>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    to="/outfits/new"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Створити образ
+                  </Link>
+                  <Link
+                    to="/recommendations"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    Підібрати автоматично
+                  </Link>
+                </div>
               </>
             )}
           </div>

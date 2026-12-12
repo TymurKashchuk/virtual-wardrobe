@@ -3,6 +3,7 @@ import { GuestOnlyRoute, ProtectedRoute } from './components/RouteGuards'
 import { AuthProvider } from './context/AuthContext'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { LoginPage } from './pages/LoginPage'
+import { OutfitBuilderPage } from './pages/OutfitBuilderPage'
 import { OutfitsPage } from './pages/OutfitsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RecommendationsPage } from './pages/RecommendationsPage'
@@ -24,6 +25,8 @@ export function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/wardrobe" element={<WardrobePage />} />
             <Route path="/outfits" element={<OutfitsPage />} />
+            <Route path="/outfits/new" element={<OutfitBuilderPage />} />
+            <Route path="/outfits/:id/edit" element={<OutfitBuilderPage />} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Copy, Pencil, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { Copy, Layers, Pencil, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemThumbPath } from '../api/items'
 import {
@@ -283,6 +284,15 @@ export function OutfitDetailModal({
                         <Pencil className="h-3.5 w-3.5" />
                         Редагувати
                       </button>
+
+                      <Link
+                        to={`/outfits/${outfit.id}/edit`}
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Layers className="h-3.5 w-3.5" />
+                        У конструктор
+                      </Link>
 
                       <button
                         type="button"

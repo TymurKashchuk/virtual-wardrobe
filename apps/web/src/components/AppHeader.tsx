@@ -26,7 +26,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
       label: 'Образи',
       to: '/outfits',
       icon: Layers,
-      active: location.pathname === '/outfits' && !isFavoritesTab,
+      active: location.pathname.startsWith('/outfits') && !isFavoritesTab,
     },
     {
       label: 'Обране',
