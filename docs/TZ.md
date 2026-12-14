@@ -14,7 +14,7 @@ Virtual Wardrobe — веб-застосунок, у якому користув
 | **Цільова аудиторія** | Спершу двоє авторів, які роблять проєкт для себе; архітектура не заважає пізніше відкрити його для інших |
 | **Мова інтерфейсу** | Українська; код готується до локалізації (англійська — пізніше) |
 | **Платформи MVP** | Сучасні браузери (Chrome, Safari, Firefox, Edge), мобільні та десктопні екрани; запуск локально через Docker Compose |
-| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка фото, сезонність і погода), а також фото реальної людини тощо |
+| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка фото, сезонність і погода, статус доступності речей), а також фото реальної людини тощо |
 
 ### Глосарій
 | Термін | Значення |
@@ -192,6 +192,31 @@ MVP складається з шести модулів. Кожна вимога
   * `POST /api/v1/recommendations` — додається `useWeather?: boolean`; у відповіді додається `weatherContext?: { cityName, temperatureC, feelsLikeC, descriptionUk, advisoryUk, weatherUnavailable }`.
   * `GET /api/v1/items` — додається фільтр `seasons` (bitmask або масив значень).
 
+### 3.11. Статус доступності речі («У пранні» / «Архів») (v2)
+Користувач може тимчасово позначати речі як такі, що перебувають у пранні або прибрані на зберігання/ремонт, щоб підтримувати актуальний стан шафи й не отримувати недоступні речі в рекомендаціях.
+
+| ID | Вимога | Критерій приймання | Пріоритет |
+| :--- | :--- | :--- | :--- |
+| **FR-11.1** | Три стани доступності речі | Кожна річ має поле `availability_status` зі значеннями `Available` (1 — доступна, за замовчуванням), `InLaundry` (2 — у пранні), `Archived` (3 — архів/недоступна: ремонт, сезонне зберігання); усі існуючі речі при міграції отримують `Available` | Must |
+| **FR-11.2** | Швидке перемикання на картці та масове «Повернути все з прання» | На картці речі в шафі (`ItemCard`) є компактна кнопка-іконка для швидкого перемикання `Available` ↔ `InLaundry` в 1 клік (без відкриття модалки); у деталях речі (`ItemDetailModal`) доступний повний вибір усіх 3 станів (`Available`, `InLaundry`, `Archived`); у шафі, коли є хоча б 1 річ у пранні, показується кнопка «Повернути все з прання (N)», яка масово переводить усі `InLaundry`-речі користувача в `Available` | Must |
+| **FR-11.3** | Фільтрація та візуальні індикатори в шафі, образах і конструкторі | У шафі річ зі статусом `InLaundry` або `Archived` лишається видимою з відповідним бейджем та легким приглушенням картки; додається швидкий фільтр доступності (`Усі` / `Доступні` / `У пранні` / `Архів`); у «Моїх образах» та «Конструкторі» використання таких речей не блокується, але на картці/деталях образу показується ненав'язливий індикатор (наприклад, «1 річ у пранні») | Must |
+| **FR-11.4** | Поведінка в рекомендаціях без перевантаження UI | За замовчуванням у пул кандидатів рекомендацій потрапляють лише речі зі статусом `Available` (без зайвого постійного перемикача в інтерфейсі); якщо через речі у пранні бракує мінімальної бази, у `missingRequirements` пояснюється причина і з'являється контекстна кнопка «Показати з урахуванням речей у пранні» (`includeLaundry: true`); якщо користувач сам обрав річ зі статусом `InLaundry` або `Archived` як опорну (`anchorItemId`), підбір дозволяється з коротким попередженням | Must |
+
+#### Деталі реалізації та граничні випадки (`FR-11`)
+* **Енум `ItemAvailabilityStatus`:** `Available = 1`, `InLaundry = 2`, `Archived = 3`.
+* **Граничні випадки (edge cases):**
+  * *Оптимістичне оновлення (NFR-17):* швидкий клік по іконці прання на `ItemCard` оновлює стан одразу в кеші React Query з відкатом у разі помилки мережі.
+  * *Масове повернення з прання:* зачіпає виключно речі зі статусом `InLaundry` поточного користувача (Global Query Filter) і **не** змінює статус `Archived`-речей; після виконання оновлює кеші `['items']`, `['items-summary']` та `['outfits']`.
+  * *Видалення чи архівація речі, що входить в образ:* переведення в `InLaundry` або `Archived` **не** видаляє річ із збережених образів — лише підсвічує її статус при перегляді образу.
+  * *Сумісність із погодою (`FR-10`):* фільтр доступності (`Available`) застосовується **до** або **разом** із сезонним фільтром погоди на кроці вибору кандидатів у `OutfitRecommendationEngine`.
+* **Контракти API:**
+  * `PATCH /api/v1/items/{id}/availability` — тіло `{ status: 1 | 2 | 3 }` → повертає `{ id, availabilityStatus }`.
+  * `POST /api/v1/items/laundry/clear` — переводить усі `InLaundry` речі користувача в `Available` → повертає `{ updatedCount }`.
+  * `GET /api/v1/items` — додається query-параметр `availabilityStatus?: 1 | 2 | 3` (за замовчуванням повертаються всі, або клієнт фільтрує вкладками).
+  * `GET /api/v1/items/summary` — додається лічильник `inLaundryCount` та `archivedCount` для відображення кнопки «Повернути все з прання (N)».
+  * `POST /api/v1/recommendations` — додається опціональне поле `includeLaundry?: boolean` (default `false`); `Archived` речі не включаються навіть при `includeLaundry: true` (окрім явного `anchorItemId`).
+  * `OutfitSummaryDto` / `OutfitDto` — додається `unavailableItemsCount` (або статус на кожному `OutfitItemDto`) для індикатора на картках образів.
+
 ---
 
 ## 4. Алгоритм рекомендацій образів
@@ -269,7 +294,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 2. `refresh_tokens`: `id` (uuid, PK), `user_id` (FK), `token_hash`, `expires_at`, `revoked_at`, `created_at`.
 3. `colors` (довідник): `id` (smallint, PK), `code`, `name_uk`, `hex`, `is_neutral`, `sort_order` (14 кольорів).
 4. `categories` (довідник): `id` (smallint, PK), `code`, `name_uk`, `max_per_outfit`, `sort_order` (6 категорій).
-5. `items`: `id` (uuid, PK), `user_id` (FK), `name`, `category_id` (FK), `garment_type_id` (smallint, nullable FK -> `garment_types`, v2), `seasons` (bitmask/smallint, default all 4, v2), `style`, `notes`, `photo_key`, `thumb_key`, `photo_cutout_key`, `texture_key` (nullable, v2), `created_at`, `updated_at`.
+5. `items`: `id` (uuid, PK), `user_id` (FK), `name`, `category_id` (FK), `garment_type_id` (smallint, nullable FK -> `garment_types`, v2), `seasons` (bitmask/smallint, default all 4, v2), `availability_status` (smallint, default `1` Available, v2), `style`, `notes`, `photo_key`, `thumb_key`, `photo_cutout_key`, `texture_key` (nullable, v2), `created_at`, `updated_at`.
 6. `item_colors`: `item_id` (uuid, PK, FK), `color_id` (smallint, PK, FK), `is_primary` (bool).
 7. `outfits`: `id` (uuid, PK), `user_id` (FK), `name`, `style`, `notes`, `is_favorite`, `source`, `created_at`, `updated_at`.
 8. `outfit_items`: `outfit_id` (uuid, PK, FK), `item_id` (uuid, PK, FK), `position` (smallint).
@@ -281,7 +306,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 ## 7. REST API (Групи ендпоінтів)
 * `/api/v1/auth/*` (register, login, refresh, logout, google, confirm-email, resend-confirmation)
 * `/api/v1/me/*` (profile, avatar, password, account deletion)
-* `/api/v1/items/*` (CRUD, summary, photo, thumb, cutout (v2), item outfits)
+* `/api/v1/items/*` (CRUD, summary, photo, thumb, cutout (v2), availability (v2), laundry/clear (v2), item outfits)
 * `/api/v1/categories`, `/api/v1/colors`, `/api/v1/garment-types` (v2)
 * `/api/v1/outfits/*` (CRUD, duplicate, favorite)
 * `/api/v1/recommendations` (POST з правилами beam search)
