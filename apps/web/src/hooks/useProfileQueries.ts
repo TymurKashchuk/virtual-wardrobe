@@ -4,12 +4,15 @@ import {
   deleteAccount,
   deleteAvatar,
   getProfile,
+  updateLocation,
   updateProfile,
   uploadAvatar,
   type ChangePasswordPayload,
+  type UpdateLocationPayload,
   type UpdateProfilePayload,
 } from '../api/profile'
 import { useAuth } from '../context/useAuth'
+import { WEATHER_CURRENT_KEY } from './useWeatherQueries'
 
 export const PROFILE_QUERY_KEY = ['profile'] as const
 
@@ -29,6 +32,18 @@ export function useUpdateProfile() {
     onSuccess: (updated) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, updated)
       updateDisplayName(updated.displayName)
+    },
+  })
+}
+
+export function useUpdateLocation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: UpdateLocationPayload) => updateLocation(payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(PROFILE_QUERY_KEY, updated)
+      void queryClient.invalidateQueries({ queryKey: WEATHER_CURRENT_KEY })
     },
   })
 }
