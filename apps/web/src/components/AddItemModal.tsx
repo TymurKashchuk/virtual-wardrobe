@@ -3,11 +3,13 @@ import { ImagePlus, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import {
   CLOTHING_STYLE_LABELS,
+  ClothingSeason,
   ClothingStyle,
   type CategoryDto,
   type ColorDto,
 } from '../api/types'
 import { useCreateItem } from '../hooks/useWardrobeQueries'
+import { SeasonPicker } from './SeasonPicker'
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -26,6 +28,7 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
   const [primaryColorId, setPrimaryColorId] = useState<number>(colors[0]?.id ?? 0)
   const [secondaryColorIds, setSecondaryColorIds] = useState<number[]>([])
   const [style, setStyle] = useState<ClothingStyle>(ClothingStyle.Casual)
+  const [seasons, setSeasons] = useState<number>(ClothingSeason.All)
   const [notes, setNotes] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -100,6 +103,7 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
         primaryColorId,
         secondaryColorIds,
         style,
+        seasons,
         notes: notes.trim() || undefined,
         photo,
       })
@@ -217,6 +221,8 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
               </select>
             </div>
           </div>
+
+          <SeasonPicker value={seasons} onChange={setSeasons} />
 
           {/* Primary color */}
           <div>

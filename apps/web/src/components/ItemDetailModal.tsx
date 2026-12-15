@@ -16,6 +16,7 @@ import { ApiError } from '../api/client'
 import { getItemPhotoPath } from '../api/items'
 import {
   CLOTHING_STYLE_LABELS,
+  ClothingSeason,
   ClothingStyle,
   ITEM_AVAILABILITY_LABELS,
   ItemAvailabilityStatus,
@@ -29,7 +30,9 @@ import {
   useUpdateItem,
   useUpdateItemAvailability,
 } from '../hooks/useWardrobeQueries'
+import { formatSeasonsLabel } from '../utils/seasons'
 import { AuthImage } from './AuthImage'
+import { SeasonPicker } from './SeasonPicker'
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -74,6 +77,9 @@ export function ItemDetailModal({
     initialSecondaryColorIds,
   )
   const [style, setStyle] = useState<ClothingStyle>(item.style)
+  const [seasons, setSeasons] = useState<number>(
+    item.seasons || ClothingSeason.All,
+  )
   const [notes, setNotes] = useState(item.notes ?? '')
   const [newPhoto, setNewPhoto] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -92,6 +98,7 @@ export function ItemDetailModal({
     setPrimaryColorId(initialPrimaryColorId)
     setSecondaryColorIds(initialSecondaryColorIds)
     setStyle(item.style)
+    setSeasons(item.seasons || ClothingSeason.All)
     setNotes(item.notes ?? '')
     setNewPhoto(null)
     setPreviewUrl(null)
@@ -173,6 +180,7 @@ export function ItemDetailModal({
           primaryColorId,
           secondaryColorIds,
           style,
+          seasons,
           notes: notes.trim() || undefined,
           newPhoto: newPhoto ?? undefined,
         },
@@ -264,7 +272,8 @@ export function ItemDetailModal({
                   {item.name}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {item.categoryNameUk} · {CLOTHING_STYLE_LABELS[item.style]}
+                  {item.categoryNameUk} · {CLOTHING_STYLE_LABELS[item.style]} ·{' '}
+                  {formatSeasonsLabel(item.seasons)}
                 </p>
               </div>
 
@@ -516,6 +525,8 @@ export function ItemDetailModal({
                   </select>
                 </div>
               </div>
+
+              <SeasonPicker value={seasons} onChange={setSeasons} />
 
               <div>
                 <span className="block text-xs font-medium text-slate-700">
