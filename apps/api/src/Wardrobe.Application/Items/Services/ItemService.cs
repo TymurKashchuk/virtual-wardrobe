@@ -82,6 +82,7 @@ public class ItemService : IItemService
             Name = request.Name.Trim(),
             CategoryId = request.CategoryId,
             Style = request.Style,
+            Seasons = request.Seasons,
             Notes = request.Notes?.Trim(),
             PhotoKey = photoKey,
             ThumbKey = thumbKey,
@@ -138,6 +139,15 @@ public class ItemService : IItemService
         if (query.AvailabilityStatus.HasValue)
         {
             itemsQuery = itemsQuery.Where(i => i.AvailabilityStatus == query.AvailabilityStatus.Value);
+        }
+
+        if (query.Seasons.HasValue && query.Seasons.Value != ClothingSeason.None)
+        {
+            var seasonMask = (short)(query.Seasons.Value & ClothingSeason.All);
+            if (seasonMask != 0)
+            {
+                itemsQuery = itemsQuery.Where(i => ((short)i.Seasons & seasonMask) != 0);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -272,6 +282,7 @@ public class ItemService : IItemService
         item.Name = request.Name.Trim();
         item.CategoryId = request.CategoryId;
         item.Style = request.Style;
+        item.Seasons = request.Seasons;
         item.Notes = request.Notes?.Trim();
         item.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -477,6 +488,7 @@ public class ItemService : IItemService
             item.Category?.Code ?? string.Empty,
             item.Category?.NameUk ?? string.Empty,
             item.Style,
+            item.Seasons,
             item.AvailabilityStatus,
             item.Notes,
             item.PhotoKey,

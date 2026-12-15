@@ -72,7 +72,8 @@ public class ItemsController : ControllerBase
             form.Notes,
             stream,
             form.Photo.FileName,
-            form.Photo.Length
+            form.Photo.Length,
+            form.Seasons
         );
 
         var validationResult = await _createValidator.ValidateAsync(request, cancellationToken);
@@ -243,7 +244,8 @@ public class ItemsController : ControllerBase
                 form.Notes,
                 newStream,
                 form.NewPhoto?.FileName,
-                form.NewPhoto?.Length
+                form.NewPhoto?.Length,
+                form.Seasons
             );
 
             var validationResult = await _updateValidator.ValidateAsync(request, cancellationToken);
@@ -350,6 +352,7 @@ public class CreateItemForm
     public short PrimaryColorId { get; set; }
     public List<short>? SecondaryColorIds { get; set; }
     public ClothingStyle Style { get; set; } = ClothingStyle.Casual;
+    public ClothingSeason Seasons { get; set; } = ClothingSeason.All;
     public string? Notes { get; set; }
     public IFormFile? Photo { get; set; }
 }
@@ -361,6 +364,7 @@ public class UpdateItemForm
     public short PrimaryColorId { get; set; }
     public List<short>? SecondaryColorIds { get; set; }
     public ClothingStyle Style { get; set; } = ClothingStyle.Casual;
+    public ClothingSeason Seasons { get; set; } = ClothingSeason.All;
     public string? Notes { get; set; }
     public IFormFile? NewPhoto { get; set; }
 }

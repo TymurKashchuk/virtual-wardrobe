@@ -16,6 +16,10 @@ public class UpdateItemRequestValidator : ItemValidatorBase<UpdateItemRequest>
             x => x.Style,
             x => x.Notes);
 
+        RuleFor(x => x.Seasons)
+            .Must(s => (short)s >= 1 && (short)s <= (short)Wardrobe.Domain.Enums.ClothingSeason.All)
+            .WithMessage("At least one valid season must be selected.");
+
         When(x => x.NewPhotoStream != null, () =>
         {
             RuleFor(x => x.NewPhotoLength)

@@ -11,5 +11,6 @@ public record CreateItemRequest(
     string? Notes,
     Stream PhotoStream,
     string PhotoFileName,
-    long PhotoLength
+    long PhotoLength,
+    ClothingSeason Seasons = ClothingSeason.All
 );

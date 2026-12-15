@@ -186,6 +186,7 @@ public class RecommendationService : IRecommendationService
             item.Category?.Code ?? string.Empty,
             item.Category?.NameUk ?? string.Empty,
             item.Style,
+            item.Seasons,
             item.AvailabilityStatus,
             item.Notes,
             item.PhotoKey,
