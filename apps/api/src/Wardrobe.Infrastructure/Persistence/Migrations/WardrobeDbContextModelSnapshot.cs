@@ -275,6 +275,11 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<short>("AvailabilityStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1);
+
                     b.Property<short>("CategoryId")
                         .HasColumnType("smallint");
 
@@ -318,6 +323,8 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("UserId", "AvailabilityStatus");
 
                     b.HasIndex("UserId", "CategoryId");
 

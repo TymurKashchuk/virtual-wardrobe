@@ -12,6 +12,7 @@ public class Item : IUserOwnedEntity
     public short CategoryId { get; set; }
     public Category? Category { get; set; }
     public ClothingStyle Style { get; set; } = ClothingStyle.Casual;
+    public ItemAvailabilityStatus AvailabilityStatus { get; set; } = ItemAvailabilityStatus.Available;
     public string? Notes { get; set; }
     public string PhotoKey { get; set; } = string.Empty;
     public string ThumbKey { get; set; } = string.Empty;
