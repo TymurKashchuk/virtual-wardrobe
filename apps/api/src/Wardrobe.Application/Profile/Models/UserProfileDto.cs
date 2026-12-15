@@ -9,5 +9,8 @@ public record UserProfileDto(
     bool HasAvatar,
     bool HasPassword,
     UserRole Role,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? CityName = null,
+    double? CityLat = null,
+    double? CityLon = null
 );

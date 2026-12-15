@@ -22,6 +22,12 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(i => i.Seasons)
+            .HasConversion<short>()
+            .HasDefaultValue(ClothingSeason.All)
+            .HasSentinel(ClothingSeason.None)
+            .IsRequired();
+
         builder.Property(i => i.AvailabilityStatus)
             .HasConversion<short>()
             .HasDefaultValue(ItemAvailabilityStatus.Available)

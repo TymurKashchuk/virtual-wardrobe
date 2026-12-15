@@ -18,6 +18,7 @@ public class MeController : ControllerBase
     private readonly IFileStorageService _fileStorage;
     private readonly ICurrentUserService _currentUserService;
     private readonly IValidator<UpdateProfileRequest> _updateProfileValidator;
+    private readonly IValidator<UpdateLocationRequest> _updateLocationValidator;
     private readonly IValidator<ChangePasswordRequest> _changePasswordValidator;
     private readonly IWebHostEnvironment _environment;
 
@@ -26,6 +27,7 @@ public class MeController : ControllerBase
         IFileStorageService fileStorage,
         ICurrentUserService currentUserService,
         IValidator<UpdateProfileRequest> updateProfileValidator,
+        IValidator<UpdateLocationRequest> updateLocationValidator,
         IValidator<ChangePasswordRequest> changePasswordValidator,
         IWebHostEnvironment environment)
     {
@@ -33,6 +35,7 @@ public class MeController : ControllerBase
         _fileStorage = fileStorage;
         _currentUserService = currentUserService;
         _updateProfileValidator = updateProfileValidator;
+        _updateLocationValidator = updateLocationValidator;
         _changePasswordValidator = changePasswordValidator;
         _environment = environment;
     }
@@ -84,6 +87,38 @@ public class MeController : ControllerBase
         try
         {
             var profile = await _profileService.UpdateProfileAsync(userId.Value, request, cancellationToken);
+            return Ok(profile);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("location")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateLocation(
+        [FromBody] UpdateLocationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var validationResult = await _updateLocationValidator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(new { errors = ToValidationErrors(validationResult) });
+        }
+
+        try
+        {
+            var profile = await _profileService.UpdateLocationAsync(userId.Value, request, cancellationToken);
             return Ok(profile);
         }
         catch (KeyNotFoundException ex)

@@ -55,6 +55,34 @@ public class ProfileService : IProfileService
         return MapToDto(user);
     }
 
+    public async Task<UserProfileDto> UpdateLocationAsync(
+        Guid userId,
+        UpdateLocationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new KeyNotFoundException("User not found.");
+
+        if (string.IsNullOrWhiteSpace(request.CityName) && !request.Latitude.HasValue && !request.Longitude.HasValue)
+        {
+            user.CityName = null;
+            user.CityLat = null;
+            user.CityLon = null;
+        }
+        else
+        {
+            user.CityName = request.CityName!.Trim();
+            user.CityLat = request.Latitude!.Value;
+            user.CityLon = request.Longitude!.Value;
+        }
+
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToDto(user);
+    }
+
     public async Task<UserProfileDto> UpdateAvatarAsync(
         Guid userId,
         Stream photoStream,
@@ -237,6 +265,9 @@ public class ProfileService : IProfileService
             !string.IsNullOrWhiteSpace(user.AvatarKey),
             !string.IsNullOrEmpty(user.PasswordHash),
             user.Role,
-            user.CreatedAt);
+            user.CreatedAt,
+            user.CityName,
+            user.CityLat,
+            user.CityLon);
     }
 }

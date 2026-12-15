@@ -11,5 +11,6 @@ public record UpdateItemRequest(
     string? Notes,
     Stream? NewPhotoStream = null,
     string? NewPhotoFileName = null,
-    long? NewPhotoLength = null
+    long? NewPhotoLength = null,
+    ClothingSeason Seasons = ClothingSeason.All
 );

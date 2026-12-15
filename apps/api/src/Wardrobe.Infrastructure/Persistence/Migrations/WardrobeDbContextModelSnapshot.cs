@@ -304,6 +304,11 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<short>("Seasons")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)15);
+
                     b.Property<string>("Style")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -455,6 +460,16 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.Property<string>("AvatarKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<double?>("CityLat")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("CityLon")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("CityName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

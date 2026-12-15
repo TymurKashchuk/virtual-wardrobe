@@ -11,6 +11,9 @@ public class User
     public string? AvatarKey { get; set; }
     public DateTimeOffset? EmailConfirmedAt { get; set; }
     public UserRole Role { get; set; } = UserRole.User;
+    public string? CityName { get; set; }
+    public double? CityLat { get; set; }
+    public double? CityLon { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 

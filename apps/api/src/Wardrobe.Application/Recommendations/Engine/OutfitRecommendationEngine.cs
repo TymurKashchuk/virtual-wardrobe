@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Wardrobe.Application.Common.Options;
 using Wardrobe.Application.Recommendations.Models;
+using Wardrobe.Application.Weather;
 using Wardrobe.Domain.Entities;
 
 namespace Wardrobe.Application.Recommendations.Engine;
@@ -27,7 +28,8 @@ public static class OutfitRecommendationEngine
         IReadOnlyList<Item> userItems,
         IReadOnlyDictionary<Guid, int> itemUsageCounts,
         RecommendationRequest request,
-        RecommendationOptions options)
+        RecommendationOptions options,
+        WeatherEvaluation? weather = null)
     {
         var requestedCount = request.Count > 0 ? request.Count : options.DefaultCount;
         var excludedHashes = new HashSet<string>(
@@ -130,7 +132,7 @@ public static class OutfitRecommendationEngine
 
         var available = finalPool
             .GroupBy(c => c.CombinationHash, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
+            .Select(g => ApplyWeatherScoreAdjustment(g.First(), weather))
             .Where(c => !excludedHashes.Contains(c.CombinationHash))
             .OrderByDescending(c => c.Score)
             .ThenBy(c => c.CombinationHash, StringComparer.Ordinal)
@@ -403,6 +405,26 @@ public static class OutfitRecommendationEngine
             Math.Round(freshnessScore, 4),
             colorResult.Explanation,
             orderedItems);
+    }
+
+    private static ScoredOutfitCandidate ApplyWeatherScoreAdjustment(
+        ScoredOutfitCandidate candidate,
+        WeatherEvaluation? weather)
+    {
+        if (weather == null || (weather.OuterwearScoreDelta == 0 && weather.NoOuterwearScoreDelta == 0))
+        {
+            return candidate;
+        }
+
+        var hasOuterwear = candidate.Items.Any(i => IsCategory(i.Category?.Code, "outerwear"));
+        var delta = hasOuterwear ? weather.OuterwearScoreDelta : weather.NoOuterwearScoreDelta;
+        if (delta == 0)
+        {
+            return candidate;
+        }
+
+        var adjustedScore = Math.Round(Math.Clamp(candidate.Score + delta, 0.0, 1.0), 4);
+        return candidate with { Score = adjustedScore };
     }
 
     private static List<ScoredOutfitCandidate> TakeTopBeam(
