@@ -16,6 +16,7 @@ import {
   useUpdateItemAvailability,
   useWardrobeSummary,
 } from '../hooks/useWardrobeQueries'
+import { hasSeason, SEASON_OPTIONS, toggleSeasonBit } from '../utils/seasons'
 
 function toggleId(list: number[], id: number): number[] {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
@@ -24,6 +25,7 @@ function toggleId(list: number[], id: number): number[] {
 export function WardrobePage() {
   const [selectedCategories, setSelectedCategories] = useState<number[]>([])
   const [selectedColors, setSelectedColors] = useState<number[]>([])
+  const [selectedSeasons, setSelectedSeasons] = useState<number>(0)
   const [selectedAvailability, setSelectedAvailability] =
     useState<ItemAvailabilityStatus | null>(null)
   const [searchInput, setSearchInput] = useState('')
@@ -46,11 +48,12 @@ export function WardrobePage() {
     () => ({
       categoryIds: selectedCategories,
       colorIds: selectedColors,
+      seasons: selectedSeasons > 0 ? selectedSeasons : undefined,
       availabilityStatus: selectedAvailability ?? undefined,
       search: debouncedSearch,
       sortBy,
     }),
-    [selectedCategories, selectedColors, selectedAvailability, debouncedSearch, sortBy],
+    [selectedCategories, selectedColors, selectedSeasons, selectedAvailability, debouncedSearch, sortBy],
   )
 
   const {
@@ -71,12 +74,14 @@ export function WardrobePage() {
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedColors.length > 0 ||
+    selectedSeasons > 0 ||
     selectedAvailability !== null ||
     debouncedSearch.trim().length > 0
 
   const resetFilters = () => {
     setSelectedCategories([])
     setSelectedColors([])
+    setSelectedSeasons(0)
     setSelectedAvailability(null)
     setSearchInput('')
   }
@@ -257,6 +262,31 @@ export function WardrobePage() {
             })}
           </div>
         )}
+
+        {/* Season chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {SEASON_OPTIONS.map((season) => {
+            const active = hasSeason(selectedSeasons, season.bit)
+            return (
+              <button
+                key={season.bit}
+                type="button"
+                onClick={() =>
+                  setSelectedSeasons((prev) =>
+                    toggleSeasonBit(prev, season.bit, true),
+                  )
+                }
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {season.label}
+              </button>
+            )
+          })}
+        </div>
 
         {/* Color chips */}
         {colors.length > 0 && (
