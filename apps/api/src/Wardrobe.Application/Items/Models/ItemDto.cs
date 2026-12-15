@@ -9,6 +9,7 @@ public record ItemDto(
     string CategoryCode,
     string CategoryNameUk,
     ClothingStyle Style,
+    ItemAvailabilityStatus AvailabilityStatus,
     string? Notes,
     string PhotoKey,
     string ThumbKey,

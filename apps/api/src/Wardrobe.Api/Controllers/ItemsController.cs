@@ -22,6 +22,7 @@ public class ItemsController : ControllerBase
     private readonly ICurrentUserService _currentUserService;
     private readonly IValidator<CreateItemRequest> _createValidator;
     private readonly IValidator<UpdateItemRequest> _updateValidator;
+    private readonly IValidator<UpdateItemAvailabilityRequest> _availabilityValidator;
 
     public ItemsController(
         IItemService itemService,
@@ -29,7 +30,8 @@ public class ItemsController : ControllerBase
         IFileStorageService fileStorage,
         ICurrentUserService currentUserService,
         IValidator<CreateItemRequest> createValidator,
-        IValidator<UpdateItemRequest> updateValidator)
+        IValidator<UpdateItemRequest> updateValidator,
+        IValidator<UpdateItemAvailabilityRequest> availabilityValidator)
     {
         _itemService = itemService;
         _outfitService = outfitService;
@@ -37,6 +39,7 @@ public class ItemsController : ControllerBase
         _currentUserService = currentUserService;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _availabilityValidator = availabilityValidator;
     }
 
     [HttpPost]
@@ -278,6 +281,58 @@ public class ItemsController : ControllerBase
 
         await _itemService.DeleteItemAsync(userId.Value, id, cancellationToken);
         return NoContent();
+    }
+
+    [HttpPatch("{id:guid}/availability")]
+    [ProducesResponseType(typeof(ItemAvailabilityResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateItemAvailability(
+        Guid id,
+        [FromBody] UpdateItemAvailabilityRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var validationResult = await _availabilityValidator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(new { errors = ToValidationErrors(validationResult) });
+        }
+
+        try
+        {
+            var result = await _itemService.UpdateItemAvailabilityAsync(
+                userId.Value,
+                id,
+                request.Status,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("laundry/clear")]
+    [ProducesResponseType(typeof(ClearLaundryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ClearLaundry(CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await _itemService.ClearLaundryAsync(userId.Value, cancellationToken);
+        return Ok(result);
     }
 
     private static Dictionary<string, string[]> ToValidationErrors(ValidationResult validationResult)
