@@ -14,7 +14,7 @@ Virtual Wardrobe — веб-застосунок, у якому користув
 | **Цільова аудиторія** | Спершу двоє авторів, які роблять проєкт для себе; архітектура не заважає пізніше відкрити його для інших |
 | **Мова інтерфейсу** | Українська; код готується до локалізації (англійська — пізніше) |
 | **Платформи MVP** | Сучасні браузери (Chrome, Safari, Firefox, Edge), мобільні та десктопні екрани; запуск локально через Docker Compose |
-| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка фото, сезонність і погода, статус доступності речей, календар і статистика), а також фото реальної людини тощо |
+| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка й автозаповнення фото, сезонність і погода, статус доступності речей, календар і статистика), а також фото реальної людини тощо |
 
 ### Глосарій
 | Термін | Значення |
@@ -243,6 +243,31 @@ MVP складається з шести модулів. Кожна вимога
   * `DELETE /api/v1/calendar/{id}` → `204 No Content`.
   * `GET /api/v1/calendar/stats?period=30d|all` → `{ totalWears, topItems, topOutfits, forgottenItems, styleBreakdown }`.
 
+### 3.13. AI-автозаповнення картки речі по фото (v2)
+Пришвидшує наповнення шафи (критерій успіху №1): після вибору фото у формі додавання речі система автоматично пропонує категорію, фасон, кольори, стиль, сезонність і назву, не блокуючи ручне введення.
+
+| ID | Вимога | Критерій приймання | Пріоритет |
+| :--- | :--- | :--- | :--- |
+| **FR-13.1** | Автоматичний запуск аналізу після вибору фото | У формі додавання речі (`AddItemModal`) одразу після вибору валідного фото (JPG/PNG/WebP до 10 МБ) автоматично надсилається запит на `POST /api/v1/items/analyze` і показується ненав'язливий індикатор «Аналізуємо фото...»; форма залишається повністю інтерактивною | Must |
+| **FR-13.2** | Підстановка полів без перезапису ручних змін | Автоматично підставляються `suggestedName` (українською), `categoryId`, `garmentTypeId`, `primaryColorId`, до 2 `secondaryColorIds` (із 14 базових кольорів), `style` та `seasons`; поля, які користувач уже встиг змінити вручну до завершення запиту, **не** перезаписуються; автозаповнені поля мають легку позначку «Авто» | Must |
+| **FR-13.3** | Стійкість до таймаутів та недоступності AI | Максимальний час очікування аналізу — 5 с (конфігурований); якщо AI-сервіс недоступний, повернув помилку або перевищив таймаут, додавання речі не блокується — користувач заповнює форму вручну, а поруч із фото показується коротке повідомлення та кнопка «Повторити аналіз» | Must |
+
+#### Деталі реалізації та граничні випадки (`FR-13`)
+* **Пайплайн аналізу (стартовий безкоштовний варіант на CPU в Python FastAPI):**
+  1. Серверна валідація файлу (розмір до 10 МБ + magic bytes, як у `FR-2.2`).
+  2. Вирізання фону (`rembg` / `BiRefNet`), щоб колір підлоги чи стіни не спотворював визначення кольору речі.
+  3. **Визначення кольорів:** k-means кластеризація непрозорих пікселів вирізаної речі в перцептивному просторі **CIE Lab**, відсіювання шумових кластерів (`< 10%` площі) і мапінг на найближчий HEX із таблиці `colors` (14 кольорів); домінантний кластер → `primaryColorId`, до 2 наступних унікальних → `secondaryColorIds`.
+  4. **Класифікація атрибутів (`CLIP` zero-shot):** визначення `categoryId`, узгодженого `garmentTypeId`, `style` та `seasons` (bitmask `1..15`).
+  5. **Назва (`suggestedName`):** формується українською (наприклад, «Чорне худі», «Білі кросівки») за шаблоном колір + фасон, або природною фразою при використанні Vision LLM.
+* **Граничні випадки (edge cases):**
+  * *Заміна фото під час активного аналізу:* попередній HTTP-запит скасовується через `AbortController`, щоб відповідь старого фото не потрапила у форму.
+  * *Низька впевненість моделі (`confidence < 0.45`):* відповідне поле повертається як `null` і лишається порожнім для ручного вибору.
+  * *Уникнення подвійної обробки:* сервіс може кешувати результат вирізання фону за тимчасовим `analysisToken` (TTL 10 хв), щоб при подальшому `POST /api/v1/items` не запускати `rembg` повторно для того самого фото.
+  * *Rate limiting:* окрема політика обмеження частоти (наприклад, 15 запитів/хв на користувача) для захисту CPU та зовнішніх AI-квот.
+* **Контракт API:**
+  * `POST /api/v1/items/analyze` (`multipart/form-data`, поле `photo`) → `200 OK`: `{ suggestedName, categoryId, garmentTypeId, primaryColorId, secondaryColorIds, style, seasons, confidence: { category, garmentType, style, seasons }, analysisToken? }`.
+  * При таймауті або недоступності AI-сервісу → `503 Service Unavailable` із `{ code: "ai_unavailable", message }` (клієнт обробляє м'яко без блокування форми).
+
 ---
 
 ## 4. Алгоритм рекомендацій образів
@@ -305,8 +330,8 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 * **Файли:** `IFileStorage` (Docker volume на диску), `IImageProcessor` (SkiaSharp / ImageSharp).
 * **Пошта:** `IEmailSender`, MailKit, Mailpit (SMTP 1025, Web UI 8025).
 * **3D (v2):** Three.js (`@react-three/fiber`, `@react-three/drei`), окремий lazy-loaded chunk для `/fitting-room`; базові `.glb`-моделі манекенів (`male`/`female`) і шаблонів одягу з **Blender + MakeHuman / MPFB2**, стиснення **Draco**, спільні Morph Targets.
-* **AI-обробка фото (v2):** абстрактні інтерфейси в `.NET` (`IBackgroundRemovalService`, `IGarmentClassifierService`, `IVirtualTryOnService`) із можливістю заміни провайдера через конфігурацію.
-  * *Стартовий безкоштовний варіант (для розробки й тестів):* Python (FastAPI) мікросервіс у `infra/docker-compose.yml` — `rembg` / `BiRefNet` (вирізання фону на CPU за 2–5 с) + `CLIP` (автовизначення фасону на CPU); для Virtual Try-On — безкоштовний провайдер (Hugging Face Spaces API з `IDM-VTON`/`CatVTON`, free tier зовнішніх API або stub-провайдер для локальних тестів без GPU).
+* **AI-обробка фото (v2):** абстрактні інтерфейси в `.NET` (`IBackgroundRemovalService`, `IGarmentClassifierService`, `IItemAutoFillService`, `IVirtualTryOnService`) із можливістю заміни провайдера через конфігурацію.
+  * *Стартовий безкоштовний варіант (для розробки й тестів):* Python (FastAPI) мікросервіс у `infra/docker-compose.yml` — `rembg` / `BiRefNet` (вирізання фону на CPU за 2–5 с) + k-means у CIE Lab (домінантні кольори) + `CLIP` (автовизначення категорії, фасону, стилю й сезону на CPU); для Virtual Try-On — безкоштовний провайдер (Hugging Face Spaces API з `IDM-VTON`/`CatVTON`, free tier зовнішніх API або stub-провайдер для локальних тестів без GPU).
   * *Альтернативи для подальшого покращення / продакшну:* вирізання фону — `remove.bg API`, `Photoroom API`, self-hosted `BiRefNet` на GPU; визначення фасону й атрибутів — Vision LLM API (`Gemini Vision`, `OpenAI Vision`); фотореалістична AI-примірка — `FASHN AI API`, `Google Vertex AI Virtual Try-On`, `Replicate` / `fal.ai` (`IDM-VTON`, `CatVTON`, `Kling/Kolors VTON`) або власний GPU-сервер (NVIDIA 16+ ГБ VRAM).
 * **Погода та геокодинг (v2):** абстрактний інтерфейс `IWeatherService` у `.NET` із кешуванням прогнозу на 30 хв та конфігурованим провайдером.
   * *Стартовий безкоштовний варіант:* **Open-Meteo Weather API** (поточна погода без API-ключа) + **Open-Meteo Geocoding API** (пошук міст із підказками в реальному часі та координатами).
@@ -334,7 +359,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 ## 7. REST API (Групи ендпоінтів)
 * `/api/v1/auth/*` (register, login, refresh, logout, google, confirm-email, resend-confirmation)
 * `/api/v1/me/*` (profile, avatar, password, account deletion)
-* `/api/v1/items/*` (CRUD, summary, photo, thumb, cutout (v2), availability (v2), laundry/clear (v2), item outfits)
+* `/api/v1/items/*` (CRUD, summary, photo, thumb, cutout (v2), analyze (v2), availability (v2), laundry/clear (v2), item outfits)
 * `/api/v1/categories`, `/api/v1/colors`, `/api/v1/garment-types` (v2)
 * `/api/v1/outfits/*` (CRUD, duplicate, favorite)
 * `/api/v1/recommendations` (POST з правилами beam search)
