@@ -14,7 +14,7 @@ Virtual Wardrobe — веб-застосунок, у якому користув
 | **Цільова аудиторія** | Спершу двоє авторів, які роблять проєкт для себе; архітектура не заважає пізніше відкрити його для інших |
 | **Мова інтерфейсу** | Українська; код готується до локалізації (англійська — пізніше) |
 | **Платформи MVP** | Сучасні браузери (Chrome, Safari, Firefox, Edge), мобільні та десктопні екрани; запуск локально через Docker Compose |
-| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка й автозаповнення фото, сезонність і погода, статус доступності речей, календар і статистика), а також фото реальної людини тощо |
+| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка й автозаповнення фото, сезонність і погода, статус доступності речей, календар і статистика, валіза в подорож), а також фото реальної людини тощо |
 
 ### Глосарій
 | Термін | Значення |
@@ -268,6 +268,35 @@ MVP складається з шести модулів. Кожна вимога
   * `POST /api/v1/items/analyze` (`multipart/form-data`, поле `photo`) → `200 OK`: `{ suggestedName, categoryId, garmentTypeId, primaryColorId, secondaryColorIds, style, seasons, confidence: { category, garmentType, style, seasons }, analysisToken? }`.
   * При таймауті або недоступності AI-сервісу → `503 Service Unavailable` із `{ code: "ai_unavailable", message }` (клієнт обробляє м'яко без блокування форми).
 
+### 3.14. «Валіза в подорож» (Packing List) (v2)
+Допомагає зібрати одяг у поїздку на основі збережених образів та окремих речей зі шафи без дублювання. Доступна за маршрутом `/trips` із переходом зі сторінки «Мої образи» (щоб не перевантажувати головну навігацію `AppHeader`).
+
+| ID | Вимога | Критерій приймання | Пріоритет |
+| :--- | :--- | :--- | :--- |
+| **FR-14.1** | Створення та керування поїздками | Користувач може створювати, редагувати й видаляти поїздки: обов'язкова назва (1–80 символів), опціонально дати початку/кінця (`startDate`, `endDate`) та текстова нотатка (`notes`, до 1000 символів — для будь-яких особистих приміток до поїздки); ліміт — до 50 активних поїздок на користувача (конфігурований) | Must |
+| **FR-14.2** | Наповнення образами та додатковими речами з дедуплікацією | У поїздку можна додати довільну кількість збережених образів та окремих речей зі шафи (наприклад, запасну футболку поза образом); система автоматично формує **унікальний чекліст речей без дублів**, згрупований за категоріями, із позначкою, у скількох образах цієї поїздки використовується кожна річ | Must |
+| **FR-14.3** | Інтерактивний чекліст, прогрес і повторне використання | Кожна річ у чеклісті має галочку «Складено» (`isPacked`); зверху відображається прогрес-бар («Зібрано X з Y речей»); є кнопка «Скинути галочки» (переводить усі пункти поїздки в `isPacked = false`) для повторного використання списку в майбутніх поїздках | Must |
+| **FR-14.4** | Попередження про статус доступності (`FR-11`) | Якщо річ із чекліста поїздки має статус `InLaundry` або `Archived`, біля неї відображається помітний бейдж-попередження («У пранні» / «В архіві»), а зверху поїздки — підсумкове нагадування, скільки речей ще потребують прання перед виїздом | Must |
+
+#### Деталі реалізації та граничні випадки (`FR-14`)
+* **Фокус на гардеробі:** довільні текстові пункти поза шафою (наприклад, «Зарядка») окремою сутністю не вводяться — для подібних приміток використовується поле `trips.notes`.
+* **Алгоритм формування чекліста (дедуплікація):**
+  * Об'єднуються всі `itemId` з доданих до поїздки `trip_outfits` та додаткових `trip_items` (ручних речей).
+  * Для кожного унікального `itemId` обчислюється `usedInOutfitsCount` (кількість образів поїздки, де входить ця річ) та `isExtraItem` (чи додана вручну поза образами).
+  * Стан `isPacked` зберігається в `trip_packed_items` (прив'язаний до пари `trip_id` + `item_id`), тому видалення одного образу не скидає галочку для речі, якщо вона все ще входить в інший образ поїздки або додана вручну.
+* **Граничні випадки (edge cases):**
+  * *Видалення речі зі шафи або образу:* каскадно прибирає посилання з поїздки (`ON DELETE CASCADE`) і автоматично перераховує чекліст та прогрес-бар.
+  * *Додавання образу, речі якого вже додані вручну:* річ не дублюється в списку, лише оновлюється її лічильник `usedInOutfitsCount`.
+  * *Валідація дат:* якщо задані обидві дати, `endDate >= startDate`.
+  * *Оптимістичне оновлення:* перемикання галочки `isPacked` застосовується миттєво в UI з відкатом при помилці мережі.
+* **Контракти API:**
+  * `GET /api/v1/trips` → список поїздок `{ id, name, startDate, endDate, outfitsCount, totalItemsCount, packedItemsCount, inLaundryItemsCount, createdAt }`.
+  * `GET /api/v1/trips/{id}` → деталі поїздки `{ id, name, startDate, endDate, notes, outfits: [...], checklist: [{ itemId, name, categoryId, categoryNameUk, thumbKey, availabilityStatus, usedInOutfitsCount, isExtraItem, isPacked }] }`.
+  * `POST /api/v1/trips` / `PUT /api/v1/trips/{id}` → `{ name, startDate?, endDate?, notes?, outfitIds: [], extraItemIds: [] }`.
+  * `DELETE /api/v1/trips/{id}` → `204 No Content`.
+  * `PATCH /api/v1/trips/{id}/items/{itemId}/packed` → `{ isPacked: bool }` → `{ itemId, isPacked }`.
+  * `POST /api/v1/trips/{id}/reset-packed` → скидає всі `isPacked` поїздки в `false` → `204 No Content`.
+
 ---
 
 ## 4. Алгоритм рекомендацій образів
@@ -353,6 +382,10 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 10. `garment_types` (довідник фасонів, v2): `id` (smallint, PK), `category_id` (FK), `code` (varchar 50, unique), `name_uk` (varchar 100), `mesh_key` (varchar 100), `sort_order` (smallint).
 11. `outfit_wear_logs` (v2): `id` (uuid, PK), `user_id` (FK, Global Query Filter), `outfit_id` (uuid, nullable FK -> `outfits`, `ON DELETE SET NULL`), `outfit_name_snapshot` (varchar 80), `wear_date` (date), `status` (smallint: `1` Planned / `2` Worn), `notes` (nullable), `created_at`, `updated_at`.
 12. `outfit_wear_log_items` (v2): `wear_log_id` (uuid, PK, FK -> `outfit_wear_logs`, cascade), `item_id` (uuid, PK, FK -> `items`, cascade).
+13. `trips` (v2): `id` (uuid, PK), `user_id` (FK, Global Query Filter), `name` (varchar 80), `start_date` (date, nullable), `end_date` (date, nullable), `notes` (nullable), `created_at`, `updated_at`.
+14. `trip_outfits` (v2): `trip_id` (uuid, PK, FK -> `trips`, cascade), `outfit_id` (uuid, PK, FK -> `outfits`, cascade).
+15. `trip_extra_items` (v2): `trip_id` (uuid, PK, FK -> `trips`, cascade), `item_id` (uuid, PK, FK -> `items`, cascade).
+16. `trip_packed_items` (v2): `trip_id` (uuid, PK, FK -> `trips`, cascade), `item_id` (uuid, PK, FK -> `items`, cascade), `packed_at` (timestamptz).
 
 ---
 
@@ -367,6 +400,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 * `/api/v1/fitting-room/try-on` (v2: POST запуск опціональної фотореалістичної AI-примірки за `mannequinId` + `outfitId`/`itemIds`)
 * `/api/v1/weather/*` (v2: `GET /current` по збереженій локації або координатах, `GET /cities?q=...` для автодоповнення пошуку міст)
 * `/api/v1/calendar/*` (v2: CRUD записів носіння/планування по діапазону дат, `GET /stats` — статистика шафи)
+* `/api/v1/trips/*` (v2: CRUD поїздок/валіз, дедуплікований чекліст, `PATCH /{id}/items/{itemId}/packed`, `POST /{id}/reset-packed`)
 
 ---
 
