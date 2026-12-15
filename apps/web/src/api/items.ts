@@ -2,6 +2,7 @@ import { apiFetch } from './client'
 import type {
   CategoryDto,
   ClearLaundryResponse,
+  ClothingSeason,
   ClothingStyle,
   ColorDto,
   ItemAvailabilityResponse,
@@ -19,6 +20,7 @@ export interface CreateItemPayload {
   primaryColorId: number
   secondaryColorIds?: number[]
   style: ClothingStyle
+  seasons?: ClothingSeason
   notes?: string
   photo: File
 }
@@ -29,6 +31,7 @@ export interface UpdateItemPayload {
   primaryColorId: number
   secondaryColorIds?: number[]
   style: ClothingStyle
+  seasons?: ClothingSeason
   notes?: string
   newPhoto?: File
 }
@@ -46,6 +49,10 @@ export function getItems(params: ItemFilterParams = {}): Promise<PagedResult<Ite
 
   params.categoryIds?.forEach((id) => query.append('categoryIds', String(id)))
   params.colorIds?.forEach((id) => query.append('colorIds', String(id)))
+
+  if (params.seasons !== undefined && params.seasons > 0) {
+    query.set('seasons', String(params.seasons))
+  }
 
   if (params.availabilityStatus !== undefined) {
     query.set('availabilityStatus', String(params.availabilityStatus))
@@ -79,6 +86,9 @@ export function createItem(payload: CreateItemPayload): Promise<ItemDto> {
     formData.append('secondaryColorIds', String(id)),
   )
   formData.append('style', String(payload.style))
+  if (payload.seasons !== undefined) {
+    formData.append('seasons', String(payload.seasons))
+  }
   if (payload.notes?.trim()) {
     formData.append('notes', payload.notes.trim())
   }
@@ -102,6 +112,9 @@ export function updateItem(
     formData.append('secondaryColorIds', String(secId)),
   )
   formData.append('style', String(payload.style))
+  if (payload.seasons !== undefined) {
+    formData.append('seasons', String(payload.seasons))
+  }
   if (payload.notes?.trim()) {
     formData.append('notes', payload.notes.trim())
   }
