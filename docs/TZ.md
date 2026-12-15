@@ -14,7 +14,7 @@ Virtual Wardrobe — веб-застосунок, у якому користув
 | **Цільова аудиторія** | Спершу двоє авторів, які роблять проєкт для себе; архітектура не заважає пізніше відкрити його для інших |
 | **Мова інтерфейсу** | Українська; код готується до локалізації (англійська — пізніше) |
 | **Платформи MVP** | Сучасні браузери (Chrome, Safari, Firefox, Edge), мобільні та десктопні екрани; запуск локально через Docker Compose |
-| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка й автозаповнення фото, сезонність і погода, статус доступності речей, календар і статистика, валіза в подорож, шаринг образів), а також фото реальної людини тощо |
+| **Поза обсягом MVP** | Розширення етапу 2 (`v2`: 3D-Примірочна, манекени, AI-обробка й автозаповнення фото, сезонність і погода, статус доступності речей, календар і статистика, валіза в подорож, шаринг образів, PWA), а також фото реальної людини тощо |
 
 ### Глосарій
 | Термін | Значення |
@@ -324,6 +324,29 @@ MVP складається з шести модулів. Кожна вимога
   * `GET /api/v1/shared/outfits/{token}` (`AllowAnonymous`, rate-limited) → `{ name, style, authorDisplayName?, items: [{ itemId, name, categoryNameUk, primaryColorHex, thumbUrl }], expiresAt }` або `404 Not Found`.
   * `GET /api/v1/shared/outfits/{token}/items/{itemId}/thumb` (`AllowAnonymous`, rate-limited) → `image/webp` або `404 Not Found`.
 
+### 3.16. PWA: встановлення на телефон та офлайн-перегляд (v2)
+Дозволяє встановити веб-застосунок на головний екран смартфона (Android/iOS) і переглядати вже завантажені речі та образи навіть без підключення до інтернету.
+
+| ID | Вимога | Критерій приймання | Пріоритет |
+| :--- | :--- | :--- | :--- |
+| **FR-16.1** | Web App Manifest та іконки | Налаштовано `manifest.webmanifest` (`name: "Virtual Wardrobe"`, `short_name: "Wardrobe"`, `display: "standalone"`, `theme_color: "#0f172a"`, `background_color: "#f8fafc"`), набір іконок (`192x192`, `512x512`, `maskable`) та `apple-touch-icon` / `apple-mobile-web-app-capable` для iOS Safari | Must |
+| **FR-16.2** | Підказка встановлення та оновлення версії | На Android/Chrome перехоплюється `beforeinstallprompt` і показується ненав'язлива кнопка/банер «Встановити додаток» (можна закрити, стан запам'ятовується); на iOS Safari показується коротка підказка «Поділитися → На екран "Додому"»; при виході нової версії сайту з'являється тост «Доступне оновлення додатку — Оновити» | Should |
+| **FR-16.3** | Кешування статики та read-only офлайн-перегляд | Service Worker (`vite-plugin-pwa` / Workbox) кешує статичні ресурси (JS, CSS, шрифти) і підтримує read-only офлайн-перегляд останніх завантажених списків речей, образів, поїздок («Валіза») та їхніх мініатюр; при відсутності мережі вгорі показується банер «Офлайн-режим: доступний лише перегляд», а мутації (додавання/редагування/видалення) коректно повідомляють про потребу в інтернеті | Must |
+| **FR-16.4** | Безпечне очищення кешу при виході | При натисканні «Вийти» (`logout`) або скиданні сесії (`resetSession`) усі локальні кеші авторизованих API-відповідей та зображень у Cache Storage / IndexedDB **негайно очищаються**, щоб на спільному пристрої інший користувач не побачив чужих даних | Must |
+
+#### Деталі реалізації та граничні випадки (`FR-16`)
+* **Стратегії кешування Workbox (`vite-plugin-pwa`):**
+  * *Статика (JS/CSS/HTML/іконки):* `Precache` з версіюванням бандлу (`registerType: 'prompt'` для контрольованого тосту оновлення).
+  * *Довідники (`/api/v1/categories`, `/api/v1/colors`, `/api/v1/garment-types`):* `StaleWhileRevalidate` (TTL 24 год).
+  * *Авторизовані списки (`/api/v1/items`, `/api/v1/outfits`, `/api/v1/trips`, `/api/v1/calendar`):* `NetworkFirst` (таймаут 3 с → fallback на останню закешовану відповідь) або персистенція кешу TanStack Query в `IndexedDB` з обмеженням обсягу.
+  * *Мініатюри речей (`/api/v1/items/*/thumb`):* `CacheFirst` із лімітом кількості записів (наприклад, до 300 мініатюр, `maxAgeSeconds: 7 днів`) в окремому іменованому кеші `wardrobe-auth-media`.
+  * *Ніколи не кешувати:* `/api/v1/auth/*`, `POST`/`PUT`/`PATCH`/`DELETE` запити, `/api/v1/fitting-room/try-on` та `/api/v1/items/analyze`.
+* **Граничні випадки (edge cases):**
+  * *Перший запуск без інтернету (порожній кеш):* показується охайний офлайн-екран із кнопкою «Спробувати знову».
+  * *Оновлення фото речі:* оскільки `ItemDetailModal` додає query-версію (`?v=...`) або оновлює `updatedAt`, новий URL автоматично оминає застарілий кеш мініатюри.
+  * *HTTPS-вимога:* Service Worker працює на `localhost` у розробці та вимагає HTTPS у продакшні.
+  * *Очищення кешу при `logout` / `401`:* викликається `caches.delete('wardrobe-auth-api')` і `caches.delete('wardrobe-auth-media')` (та очищення `IndexedDB`, якщо використовується для TanStack Query).
+
 ---
 
 ## 4. Алгоритм рекомендацій образів
@@ -379,7 +402,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 ---
 
 ## 5. Архітектура і технологічний стек
-* **Frontend:** React 18, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, Tailwind CSS, `@react-oauth/google`.
+* **Frontend:** React 18/19, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, Tailwind CSS, `@react-oauth/google`, `vite-plugin-pwa` (Workbox, v2).
 * **Backend:** ASP.NET Core Web API, .NET 9/10 LTS, FluentValidation, OpenAPI/Swagger.
 * **ORM:** EF Core, Npgsql (PostgreSQL 16+).
 * **Auth:** ASP.NET Core Identity, JWT Bearer (15 хв access, 30 днів refresh у вигляді хешу), Google Identity Services.
@@ -419,7 +442,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 
 ## 7. REST API (Групи ендпоінтів)
 * `/api/v1/auth/*` (register, login, refresh, logout, google, confirm-email, resend-confirmation)
-* `/api/v1/me/*` (profile, avatar, password, account deletion)
+* `/api/v1/me/*` (profile, avatar, location (v2), password, account deletion)
 * `/api/v1/items/*` (CRUD, summary, photo, thumb, cutout (v2), analyze (v2), availability (v2), laundry/clear (v2), item outfits)
 * `/api/v1/categories`, `/api/v1/colors`, `/api/v1/garment-types` (v2)
 * `/api/v1/outfits/*` (CRUD, duplicate, favorite, share (v2))
@@ -440,3 +463,4 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 * **NFR-16 – NFR-20:** Mobile-first (від 360px), оптимістичний UI, клавіатурна доступність.
 * **NFR-21 – NFR-24:** Тести, 90% покриття алгоритму, CI, структуровані логи.
 * **NFR-25 – NFR-28 (v2 — 3D та продуктивність на слабких пристроях):** Ізоляція 3D-бандлу через `React.lazy` лише для `/fitting-room` (не уповільнює решту сайту); сумарна геометрія сцени (1 манекен + повний образ) до ~30 000 трикутників, Draco-стиснення `.glb` (< 2–3 МБ) з кешуванням у браузері, адаптивний `dpr` (`[1, 1.5]`) і легке студійне освітлення без важких динамічних тіней; заміна AI-провайдерів через конфігурацію без змін у контролерах чи фронтенді; явне попередження про орієнтовний час очікування та можливість скасування для будь-якої AI-операції довше 2 с.
+* **NFR-29 – NFR-30 (v2 — PWA та приватність кешу):** Коректна інстальованість PWA (manifest, іконки, `standalone`, Service Worker під HTTPS); сувора заборона кешування auth-ендпоінтів і гарантоване очищення авторизованого Cache Storage / IndexedDB при `logout` або скиданні сесії.
