@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Camera, KeyRound, Trash2 } from 'lucide-react'
+import { Camera, KeyRound, MapPin, Trash2 } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { getAvatarPath } from '../api/profile'
 import { AppHeader } from '../components/AppHeader'
 import { AuthImage } from '../components/AuthImage'
+import { LocationPickerModal } from '../components/LocationPickerModal'
 import {
   useChangePassword,
   useDeleteAccount,
@@ -39,6 +40,7 @@ export function ProfilePage() {
 
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false)
   const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null)
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false)
 
   const displayNameValue = nameDraft ?? profile?.displayName ?? ''
   const initialLetter = (profile?.displayName?.[0] ?? profile?.email?.[0] ?? '?').toUpperCase()
@@ -252,6 +254,33 @@ export function ProfilePage() {
         )}
 
         {profile && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-slate-500" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  Локація для погоди
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsLocationModalOpen(true)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {profile.cityName ? 'Змінити' : 'Обрати місто'}
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              {profile.cityName
+                ? `Обране місто: ${profile.cityName}`
+                : 'Місто не задано. Оберіть локацію, щоб підбирати образи за поточною погодою.'}
+            </p>
+          </section>
+        )}
+
+        {profile && (
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-slate-500" />
@@ -371,6 +400,13 @@ export function ProfilePage() {
           </section>
         )}
       </main>
+
+      {isLocationModalOpen && (
+        <LocationPickerModal
+          currentCityName={profile?.cityName}
+          onClose={() => setIsLocationModalOpen(false)}
+        />
+      )}
     </div>
   )
 }
