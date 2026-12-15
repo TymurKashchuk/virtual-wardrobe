@@ -5,5 +5,6 @@ public record RecommendationResponse(
     IReadOnlyList<string> MissingRequirements,
     bool HasMore,
     bool HasLaundryExcluded = false,
-    string? AvailabilityNotice = null
+    string? AvailabilityNotice = null,
+    WeatherContextDto? WeatherContext = null
 );
