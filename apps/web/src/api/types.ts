@@ -70,6 +70,17 @@ export interface ItemColorDto {
   isPrimary: boolean
 }
 
+export const ClothingSeason = {
+  None: 0,
+  Winter: 1,
+  Spring: 2,
+  Summer: 4,
+  Autumn: 8,
+  All: 15,
+} as const
+
+export type ClothingSeason = number
+
 export interface ItemDto {
   id: string
   name: string
@@ -77,6 +88,7 @@ export interface ItemDto {
   categoryCode: string
   categoryNameUk: string
   style: ClothingStyle
+  seasons: ClothingSeason
   availabilityStatus: ItemAvailabilityStatus
   notes: string | null
   photoKey: string
@@ -99,6 +111,7 @@ export interface PagedResult<T> {
 export interface ItemFilterParams {
   categoryIds?: number[]
   colorIds?: number[]
+  seasons?: ClothingSeason
   availabilityStatus?: ItemAvailabilityStatus
   search?: string
   sortBy?: 'newest' | 'name'
@@ -130,6 +143,9 @@ export interface UserProfileDto {
   hasPassword: boolean
   role: UserRole
   createdAt: string
+  cityName: string | null
+  cityLat: number | null
+  cityLon: number | null
 }
 
 export interface ApiErrorPayload {
@@ -236,6 +252,16 @@ export interface RecommendationRequest {
   excludeHashes?: string[]
   count?: number
   includeLaundry?: boolean
+  useWeather?: boolean
+}
+
+export interface WeatherContextDto {
+  cityName: string | null
+  temperatureC: number | null
+  feelsLikeC: number | null
+  descriptionUk: string | null
+  advisoryUk: string | null
+  weatherUnavailable: boolean
 }
 
 export interface RecommendedOutfitDto {
@@ -254,4 +280,26 @@ export interface RecommendationResponse {
   hasMore: boolean
   hasLaundryExcluded: boolean
   availabilityNotice: string | null
+  weatherContext: WeatherContextDto | null
+}
+
+export interface CitySearchResultDto {
+  name: string
+  admin1: string | null
+  country: string
+  latitude: number
+  longitude: number
+}
+
+export interface CurrentWeatherDto {
+  cityName: string
+  temperatureC: number
+  feelsLikeC: number
+  weatherCode: number
+  descriptionUk: string
+  isPrecipitating: boolean
+  recommendedSeasons: ClothingSeason
+  suggestOuterwear: boolean
+  advisoryUk: string | null
+  fetchedAt: string
 }

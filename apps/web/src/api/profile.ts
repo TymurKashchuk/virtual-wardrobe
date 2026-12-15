@@ -5,6 +5,12 @@ export interface UpdateProfilePayload {
   displayName: string
 }
 
+export interface UpdateLocationPayload {
+  cityName: string | null
+  latitude: number | null
+  longitude: number | null
+}
+
 export interface ChangePasswordPayload {
   currentPassword?: string
   newPassword: string
@@ -16,6 +22,13 @@ export function getProfile(): Promise<UserProfileDto> {
 
 export function updateProfile(payload: UpdateProfilePayload): Promise<UserProfileDto> {
   return apiFetch<UserProfileDto>('/api/v1/me', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateLocation(payload: UpdateLocationPayload): Promise<UserProfileDto> {
+  return apiFetch<UserProfileDto>('/api/v1/me/location', {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
