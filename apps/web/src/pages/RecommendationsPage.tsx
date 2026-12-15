@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
+  CloudSun,
+  MapPin,
   Pin,
   RefreshCw,
   RotateCcw,
@@ -14,10 +16,13 @@ import {
   CLOTHING_STYLE_LABELS,
   type ClothingStyle,
   type RecommendedOutfitDto,
+  type WeatherContextDto,
 } from '../api/types'
 import { AppHeader } from '../components/AppHeader'
+import { LocationPickerModal } from '../components/LocationPickerModal'
 import { RecommendedOutfitCard } from '../components/RecommendedOutfitCard'
 import { SaveRecommendationModal } from '../components/SaveRecommendationModal'
+import { useProfile } from '../hooks/useProfileQueries'
 import { useGenerateRecommendations } from '../hooks/useRecommendationsQueries'
 
 export function RecommendationsPage() {
@@ -26,10 +31,13 @@ export function RecommendationsPage() {
 
   const [selectedStyle, setSelectedStyle] = useState<ClothingStyle | null>(null)
   const [includeLaundry, setIncludeLaundry] = useState(false)
+  const [useWeather, setUseWeather] = useState(false)
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false)
   const [outfits, setOutfits] = useState<RecommendedOutfitDto[]>([])
   const [missingRequirements, setMissingRequirements] = useState<string[]>([])
   const [hasLaundryExcluded, setHasLaundryExcluded] = useState(false)
   const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null)
+  const [weatherContext, setWeatherContext] = useState<WeatherContextDto | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [seenHashes, setSeenHashes] = useState<string[]>([])
   const [savedHashes, setSavedHashes] = useState<Set<string>>(() => new Set())
@@ -38,6 +46,9 @@ export function RecommendationsPage() {
     outfit: RecommendedOutfitDto
     asFavorite: boolean
   } | null>(null)
+
+  const { data: profile } = useProfile()
+  const hasLocation = Boolean(profile?.cityLat != null && profile?.cityLon != null)
 
   const { mutate: generate, isPending } = useGenerateRecommendations()
   const requestSeqRef = useRef(0)
@@ -48,6 +59,7 @@ export function RecommendationsPage() {
       anchorId: string | null,
       excludeHashes: string[],
       withLaundry: boolean,
+      withWeather: boolean,
     ) => {
       const seq = ++requestSeqRef.current
 
@@ -58,6 +70,7 @@ export function RecommendationsPage() {
           excludeHashes: excludeHashes.length > 0 ? excludeHashes : undefined,
           count: 5,
           includeLaundry: withLaundry || undefined,
+          useWeather: withWeather || undefined,
         },
         {
           onSuccess: (response) => {
@@ -70,6 +83,7 @@ export function RecommendationsPage() {
             setMissingRequirements(response.missingRequirements)
             setHasLaundryExcluded(response.hasLaundryExcluded)
             setAvailabilityNotice(response.availabilityNotice)
+            setWeatherContext(response.weatherContext)
             setHasMore(response.hasMore)
 
             const newHashes = response.outfits.map((o) => o.combinationHash)
@@ -86,6 +100,7 @@ export function RecommendationsPage() {
             setMissingRequirements([])
             setHasLaundryExcluded(false)
             setAvailabilityNotice(null)
+            setWeatherContext(null)
             setHasMore(false)
             setErrorMessage(
               err instanceof ApiError
@@ -100,8 +115,22 @@ export function RecommendationsPage() {
   )
 
   useEffect(() => {
-    runGenerate(selectedStyle, anchorItemId, [], includeLaundry)
-  }, [selectedStyle, anchorItemId, includeLaundry, runGenerate])
+    runGenerate(selectedStyle, anchorItemId, [], includeLaundry, useWeather)
+  }, [selectedStyle, anchorItemId, includeLaundry, useWeather, runGenerate])
+
+  const handleToggleWeather = () => {
+    if (useWeather) {
+      setUseWeather(false)
+      setSeenHashes([])
+      return
+    }
+    if (!hasLocation) {
+      setIsLocationModalOpen(true)
+      return
+    }
+    setUseWeather(true)
+    setSeenHashes([])
+  }
 
   const handleStyleChange = (style: ClothingStyle | null) => {
     if (style === selectedStyle) {
@@ -136,12 +165,12 @@ export function RecommendationsPage() {
   }
 
   const handleLoadMore = () => {
-    runGenerate(selectedStyle, anchorItemId, seenHashes, includeLaundry)
+    runGenerate(selectedStyle, anchorItemId, seenHashes, includeLaundry, useWeather)
   }
 
   const handleRestart = () => {
     setSeenHashes([])
-    runGenerate(selectedStyle, anchorItemId, [], includeLaundry)
+    runGenerate(selectedStyle, anchorItemId, [], includeLaundry, useWeather)
   }
 
   const handleIncludeLaundry = (nextValue: boolean) => {
@@ -211,7 +240,79 @@ export function RecommendationsPage() {
               </button>
             )
           })}
+
+          <button
+            type="button"
+            onClick={handleToggleWeather}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              useWeather
+                ? 'bg-sky-600 text-white hover:bg-sky-700'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <CloudSun className="h-3.5 w-3.5" />
+            Враховувати погоду
+          </button>
         </div>
+
+        {useWeather && weatherContext && (
+          weatherContext.weatherUnavailable ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <CloudSun className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Погода тимчасово недоступна — показано звичайний підбір.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLocationModalOpen(true)}
+                className="shrink-0 font-medium underline hover:text-amber-700"
+              >
+                Змінити місто
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <CloudSun className="h-4 w-4 shrink-0 text-sky-600" />
+                  <span>{weatherContext.cityName}</span>
+                  {weatherContext.temperatureC != null && (
+                    <span className="font-bold">
+                      {weatherContext.temperatureC > 0
+                        ? `+${weatherContext.temperatureC}`
+                        : weatherContext.temperatureC}
+                      °C
+                    </span>
+                  )}
+                  {weatherContext.feelsLikeC != null && (
+                    <span className="text-sky-700">
+                      (відчувається як{' '}
+                      {weatherContext.feelsLikeC > 0
+                        ? `+${weatherContext.feelsLikeC}`
+                        : weatherContext.feelsLikeC}
+                      °C)
+                    </span>
+                  )}
+                  {weatherContext.descriptionUk && (
+                    <span className="text-sky-700">· {weatherContext.descriptionUk}</span>
+                  )}
+                </div>
+                {weatherContext.advisoryUk && (
+                  <p className="text-sky-800">{weatherContext.advisoryUk}</p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsLocationModalOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100"
+              >
+                <MapPin className="h-3 w-3" />
+                Змінити місто
+              </button>
+            </div>
+          )
+        )}
 
         {anchorItemId && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
@@ -288,6 +389,19 @@ export function RecommendationsPage() {
               ))}
             </ul>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {useWeather && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseWeather(false)
+                    setSeenHashes([])
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                >
+                  <CloudSun className="h-3.5 w-3.5" />
+                  Вимкнути погодний фільтр
+                </button>
+              )}
               {hasLaundryExcluded && !includeLaundry && (
                 <button
                   type="button"
@@ -376,6 +490,21 @@ export function RecommendationsPage() {
           defaultStyle={selectedStyle}
           onSaved={handleSaved}
           onClose={() => setSaveTarget(null)}
+        />
+      )}
+
+      {isLocationModalOpen && (
+        <LocationPickerModal
+          currentCityName={profile?.cityName}
+          onSaved={() => {
+            setSeenHashes([])
+            if (useWeather) {
+              runGenerate(selectedStyle, anchorItemId, [], includeLaundry, true)
+            } else {
+              setUseWeather(true)
+            }
+          }}
+          onClose={() => setIsLocationModalOpen(false)}
         />
       )}
     </div>
