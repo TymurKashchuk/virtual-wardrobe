@@ -10,5 +10,7 @@ public record CategorySummaryDto(
 public record WardrobeSummaryDto(
     int TotalCount,
     int MaxItemsLimit,
-    IReadOnlyList<CategorySummaryDto> Categories
+    IReadOnlyList<CategorySummaryDto> Categories,
+    int InLaundryCount = 0,
+    int ArchivedCount = 0
 );

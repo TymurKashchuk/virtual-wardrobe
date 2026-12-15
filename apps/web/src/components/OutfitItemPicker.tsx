@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Check, RotateCcw, Search, Shirt, X } from 'lucide-react'
+import { Archive, Check, RotateCcw, Search, Shirt, WashingMachine, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { getItemThumbPath } from '../api/items'
-import type { CategoryDto, ColorDto, ItemDto } from '../api/types'
+import { ItemAvailabilityStatus, type CategoryDto, type ColorDto, type ItemDto } from '../api/types'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useInfiniteItems } from '../hooks/useWardrobeQueries'
 import {
@@ -265,6 +265,10 @@ export function OutfitItemPicker({
               {items.map((item) => {
                 const isSelected = selectedIds.has(item.id)
                 const isDisabled = isAccessoriesFull && !isSelected
+                const isInLaundry =
+                  item.availabilityStatus === ItemAvailabilityStatus.InLaundry
+                const isArchived =
+                  item.availabilityStatus === ItemAvailabilityStatus.Archived
 
                 return (
                   <button
@@ -289,8 +293,26 @@ export function OutfitItemPicker({
                       <AuthImage
                         src={getItemThumbPath(item.id)}
                         alt={item.name}
-                        className="h-full w-full object-cover transition group-hover:scale-[1.02]"
+                        className={`h-full w-full object-cover transition group-hover:scale-[1.02] ${
+                          isArchived
+                            ? 'opacity-55 grayscale-[40%]'
+                            : isInLaundry
+                              ? 'opacity-75'
+                              : ''
+                        }`}
                       />
+                      {isInLaundry && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-sky-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          <WashingMachine className="h-2.5 w-2.5" />
+                          У пранні
+                        </span>
+                      )}
+                      {isArchived && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-slate-700/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          <Archive className="h-2.5 w-2.5" />
+                          Архів
+                        </span>
+                      )}
                       {isSelected && (
                         <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white shadow-xs">
                           <Check className="h-3 w-3" />

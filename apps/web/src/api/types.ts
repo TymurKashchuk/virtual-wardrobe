@@ -14,6 +14,21 @@ export const CLOTHING_STYLE_LABELS: Record<ClothingStyle, string> = {
   [ClothingStyle.Evening]: 'Вечірній',
 }
 
+export const ItemAvailabilityStatus = {
+  Available: 1,
+  InLaundry: 2,
+  Archived: 3,
+} as const
+
+export type ItemAvailabilityStatus =
+  (typeof ItemAvailabilityStatus)[keyof typeof ItemAvailabilityStatus]
+
+export const ITEM_AVAILABILITY_LABELS: Record<ItemAvailabilityStatus, string> = {
+  [ItemAvailabilityStatus.Available]: 'Доступна',
+  [ItemAvailabilityStatus.InLaundry]: 'У пранні',
+  [ItemAvailabilityStatus.Archived]: 'Архів',
+}
+
 export interface AuthResponse {
   accessToken: string
   refreshToken: string
@@ -62,6 +77,7 @@ export interface ItemDto {
   categoryCode: string
   categoryNameUk: string
   style: ClothingStyle
+  availabilityStatus: ItemAvailabilityStatus
   notes: string | null
   photoKey: string
   thumbKey: string
@@ -83,10 +99,20 @@ export interface PagedResult<T> {
 export interface ItemFilterParams {
   categoryIds?: number[]
   colorIds?: number[]
+  availabilityStatus?: ItemAvailabilityStatus
   search?: string
   sortBy?: 'newest' | 'name'
   page?: number
   pageSize?: number
+}
+
+export interface ItemAvailabilityResponse {
+  id: string
+  availabilityStatus: ItemAvailabilityStatus
+}
+
+export interface ClearLaundryResponse {
+  updatedCount: number
 }
 
 export const UserRole = {
@@ -133,6 +159,7 @@ export interface OutfitItemDto {
   thumbKey: string | null
   position: number
   primaryColorHex: string | null
+  availabilityStatus: ItemAvailabilityStatus
 }
 
 export interface OutfitSummaryDto {
@@ -146,6 +173,7 @@ export interface OutfitSummaryDto {
   itemIds: string[]
   createdAt: string
   updatedAt: string
+  unavailableItemsCount: number
 }
 
 export interface OutfitDto {
@@ -198,6 +226,8 @@ export interface WardrobeSummaryDto {
   totalCount: number
   maxItemsLimit: number
   categories: CategorySummaryDto[]
+  inLaundryCount: number
+  archivedCount: number
 }
 
 export interface RecommendationRequest {
@@ -205,6 +235,7 @@ export interface RecommendationRequest {
   anchorItemId?: string | null
   excludeHashes?: string[]
   count?: number
+  includeLaundry?: boolean
 }
 
 export interface RecommendedOutfitDto {
@@ -221,4 +252,6 @@ export interface RecommendationResponse {
   outfits: RecommendedOutfitDto[]
   missingRequirements: string[]
   hasMore: boolean
+  hasLaundryExcluded: boolean
+  availabilityNotice: string | null
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wardrobe.Domain.Entities;
+using Wardrobe.Domain.Enums;
 
 namespace Wardrobe.Infrastructure.Persistence.Configurations;
 
@@ -19,6 +20,12 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.Style)
             .HasConversion<string>()
             .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(i => i.AvailabilityStatus)
+            .HasConversion<short>()
+            .HasDefaultValue(ItemAvailabilityStatus.Available)
+            .HasSentinel((ItemAvailabilityStatus)0)
             .IsRequired();
 
         builder.Property(i => i.Notes)
@@ -43,6 +50,7 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
 
         builder.HasIndex(i => new { i.UserId, i.CategoryId });
         builder.HasIndex(i => new { i.UserId, i.CreatedAt });
+        builder.HasIndex(i => new { i.UserId, i.AvailabilityStatus });
 
         builder.HasOne(i => i.User)
             .WithMany(u => u.Items)

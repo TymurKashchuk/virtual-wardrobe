@@ -3,6 +3,7 @@ using Wardrobe.Application.Common.Interfaces;
 using Wardrobe.Application.Common.Models;
 using Wardrobe.Application.Items.Models;
 using Wardrobe.Domain.Entities;
+using Wardrobe.Domain.Enums;
 
 namespace Wardrobe.Application.Items.Services;
 
@@ -134,6 +135,11 @@ public class ItemService : IItemService
             itemsQuery = itemsQuery.Where(i => i.ItemColors.Any(ic => query.ColorIds.Contains(ic.ColorId)));
         }
 
+        if (query.AvailabilityStatus.HasValue)
+        {
+            itemsQuery = itemsQuery.Where(i => i.AvailabilityStatus == query.AvailabilityStatus.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var searchPattern = $"%{query.Search.Trim().ToLower()}%";
@@ -195,9 +201,23 @@ public class ItemService : IItemService
                 countsByCategory.GetValueOrDefault(c.Id, 0)))
             .ToList();
 
-        var totalCount = categorySummaries.Sum(c => c.Count);
+        var countsByStatus = await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.UserId == userId)
+            .GroupBy(i => i.AvailabilityStatus)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
-        return new WardrobeSummaryDto(totalCount, MaxItemsPerUser, categorySummaries);
+        var totalCount = categorySummaries.Sum(c => c.Count);
+        var inLaundryCount = countsByStatus.GetValueOrDefault(ItemAvailabilityStatus.InLaundry, 0);
+        var archivedCount = countsByStatus.GetValueOrDefault(ItemAvailabilityStatus.Archived, 0);
+
+        return new WardrobeSummaryDto(
+            totalCount,
+            MaxItemsPerUser,
+            categorySummaries,
+            inLaundryCount,
+            archivedCount);
     }
 
     public async Task<ItemDto?> GetItemByIdAsync(
@@ -369,6 +389,53 @@ public class ItemService : IItemService
         await DeleteFilesSafelyAsync(photoKey, thumbKey);
     }
 
+    public async Task<ItemAvailabilityResponse> UpdateItemAvailabilityAsync(
+        Guid userId,
+        Guid itemId,
+        ItemAvailabilityStatus status,
+        CancellationToken cancellationToken = default)
+    {
+        var item = await _dbContext.Items
+            .FirstOrDefaultAsync(i => i.Id == itemId && i.UserId == userId, cancellationToken);
+
+        if (item == null)
+        {
+            throw new KeyNotFoundException($"Item with ID '{itemId}' was not found.");
+        }
+
+        item.AvailabilityStatus = status;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new ItemAvailabilityResponse(item.Id, item.AvailabilityStatus);
+    }
+
+    public async Task<ClearLaundryResponse> ClearLaundryAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var laundryItems = await _dbContext.Items
+            .Where(i => i.UserId == userId && i.AvailabilityStatus == ItemAvailabilityStatus.InLaundry)
+            .ToListAsync(cancellationToken);
+
+        if (laundryItems.Count == 0)
+        {
+            return new ClearLaundryResponse(0);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var item in laundryItems)
+        {
+            item.AvailabilityStatus = ItemAvailabilityStatus.Available;
+            item.UpdatedAt = now;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new ClearLaundryResponse(laundryItems.Count);
+    }
+
     private async Task DeleteFilesSafelyAsync(params string[] fileKeys)
     {
         foreach (var fileKey in fileKeys)
@@ -410,6 +477,7 @@ public class ItemService : IItemService
             item.Category?.Code ?? string.Empty,
             item.Category?.NameUk ?? string.Empty,
             item.Style,
+            item.AvailabilityStatus,
             item.Notes,
             item.PhotoKey,
             item.ThumbKey,

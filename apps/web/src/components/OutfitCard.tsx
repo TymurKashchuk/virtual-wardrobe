@@ -1,4 +1,4 @@
-import { Layers, Sparkles, Star } from 'lucide-react'
+import { Layers, Sparkles, Star, WashingMachine } from 'lucide-react'
 import { getItemThumbPath } from '../api/items'
 import {
   CLOTHING_STYLE_LABELS,
@@ -109,7 +109,7 @@ export function OutfitCard({
           </p>
         </div>
 
-        <div className="mt-2.5 flex items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
               outfit.source === OutfitSource.Recommendation
@@ -122,6 +122,13 @@ export function OutfitCard({
             )}
             {OUTFIT_SOURCE_LABELS[outfit.source]}
           </span>
+
+          {outfit.unavailableItemsCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+              <WashingMachine className="h-3 w-3" />
+              {formatItemsCount(outfit.unavailableItemsCount)} недоступно
+            </span>
+          )}
         </div>
       </button>
     </article>

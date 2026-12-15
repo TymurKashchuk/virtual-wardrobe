@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Plus, RotateCcw, Search, Shirt } from 'lucide-react'
-import type { ItemDto } from '../api/types'
+import { Plus, RotateCcw, Search, Shirt, WashingMachine } from 'lucide-react'
+import { ApiError } from '../api/client'
+import { ItemAvailabilityStatus, type ItemDto } from '../api/types'
 import { AddItemModal } from '../components/AddItemModal'
 import { AppHeader } from '../components/AppHeader'
 import { ItemCard } from '../components/ItemCard'
@@ -9,8 +10,10 @@ import { WardrobeSummaryBar } from '../components/WardrobeSummaryBar'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
   useCategories,
+  useClearLaundry,
   useColors,
   useInfiniteItems,
+  useUpdateItemAvailability,
   useWardrobeSummary,
 } from '../hooks/useWardrobeQueries'
 
@@ -21,10 +24,14 @@ function toggleId(list: number[], id: number): number[] {
 export function WardrobePage() {
   const [selectedCategories, setSelectedCategories] = useState<number[]>([])
   const [selectedColors, setSelectedColors] = useState<number[]>([])
+  const [selectedAvailability, setSelectedAvailability] =
+    useState<ItemAvailabilityStatus | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [sortBy, setSortBy] = useState<'newest' | 'name'>('newest')
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState<ItemDto | null>(null)
+  const [togglingItemId, setTogglingItemId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const debouncedSearch = useDebouncedValue(searchInput, 300)
 
@@ -32,14 +39,18 @@ export function WardrobePage() {
   const { data: colors = [] } = useColors()
   const { data: summary } = useWardrobeSummary()
 
+  const updateAvailabilityMutation = useUpdateItemAvailability()
+  const clearLaundryMutation = useClearLaundry()
+
   const filters = useMemo(
     () => ({
       categoryIds: selectedCategories,
       colorIds: selectedColors,
+      availabilityStatus: selectedAvailability ?? undefined,
       search: debouncedSearch,
       sortBy,
     }),
-    [selectedCategories, selectedColors, debouncedSearch, sortBy],
+    [selectedCategories, selectedColors, selectedAvailability, debouncedSearch, sortBy],
   )
 
   const {
@@ -60,13 +71,54 @@ export function WardrobePage() {
   const hasActiveFilters =
     selectedCategories.length > 0 ||
     selectedColors.length > 0 ||
+    selectedAvailability !== null ||
     debouncedSearch.trim().length > 0
 
   const resetFilters = () => {
     setSelectedCategories([])
     setSelectedColors([])
+    setSelectedAvailability(null)
     setSearchInput('')
   }
+
+  const handleToggleLaundry = async (item: ItemDto) => {
+    setActionError(null)
+    setTogglingItemId(item.id)
+    const nextStatus =
+      item.availabilityStatus === ItemAvailabilityStatus.InLaundry
+        ? ItemAvailabilityStatus.Available
+        : ItemAvailabilityStatus.InLaundry
+    try {
+      await updateAvailabilityMutation.mutateAsync({
+        id: item.id,
+        status: nextStatus,
+      })
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Не вдалося оновити статус прання.',
+      )
+    } finally {
+      setTogglingItemId(null)
+    }
+  }
+
+  const handleClearLaundry = async () => {
+    setActionError(null)
+    try {
+      await clearLaundryMutation.mutateAsync()
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Не вдалося повернути речі з прання.',
+      )
+    }
+  }
+
+  const inLaundryCount = summary?.inLaundryCount ?? 0
+  const archivedCount = summary?.archivedCount ?? 0
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -123,6 +175,63 @@ export function WardrobePage() {
             <option value="name">За назвою (А–Я)</option>
           </select>
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
+            {(
+              [
+                { value: null, label: 'Усі' },
+                { value: ItemAvailabilityStatus.Available, label: 'Доступні' },
+                {
+                  value: ItemAvailabilityStatus.InLaundry,
+                  label:
+                    inLaundryCount > 0 ? `У пранні (${inLaundryCount})` : 'У пранні',
+                },
+                {
+                  value: ItemAvailabilityStatus.Archived,
+                  label:
+                    archivedCount > 0 ? `Архів (${archivedCount})` : 'Архів',
+                },
+              ] as const
+            ).map(({ value, label }) => {
+              const active = selectedAvailability === value
+              return (
+                <button
+                  key={String(value)}
+                  type="button"
+                  onClick={() => setSelectedAvailability(value)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+
+          {inLaundryCount > 0 && (
+            <button
+              type="button"
+              disabled={clearLaundryMutation.isPending}
+              onClick={() => void handleClearLaundry()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100 disabled:opacity-50"
+            >
+              <WashingMachine className="h-3.5 w-3.5" />
+              {clearLaundryMutation.isPending
+                ? 'Повертаємо...'
+                : `Повернути все з прання (${inLaundryCount})`}
+            </button>
+          )}
+        </div>
+
+        {actionError && (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            {actionError}
+          </div>
+        )}
 
         {/* Category chips */}
         {categories.length > 0 && (
@@ -251,7 +360,9 @@ export function WardrobePage() {
                 <ItemCard
                   key={item.id}
                   item={item}
+                  isUpdatingAvailability={togglingItemId === item.id}
                   onSelect={(clicked) => setSelectedItem(clicked)}
+                  onToggleLaundry={(clicked) => void handleToggleLaundry(clicked)}
                 />
               ))}
             </div>

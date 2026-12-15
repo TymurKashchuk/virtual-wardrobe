@@ -6,5 +6,6 @@ public record RecommendationRequest(
     ClothingStyle? Style = null,
     Guid? AnchorItemId = null,
     IReadOnlyList<string>? ExcludeHashes = null,
-    int Count = 5
+    int Count = 5,
+    bool IncludeLaundry = false
 );

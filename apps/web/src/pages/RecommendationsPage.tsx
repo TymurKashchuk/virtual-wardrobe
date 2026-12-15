@@ -5,6 +5,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  WashingMachine,
   X,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -24,8 +25,11 @@ export function RecommendationsPage() {
   const anchorItemId = searchParams.get('anchorItemId')
 
   const [selectedStyle, setSelectedStyle] = useState<ClothingStyle | null>(null)
+  const [includeLaundry, setIncludeLaundry] = useState(false)
   const [outfits, setOutfits] = useState<RecommendedOutfitDto[]>([])
   const [missingRequirements, setMissingRequirements] = useState<string[]>([])
+  const [hasLaundryExcluded, setHasLaundryExcluded] = useState(false)
+  const [availabilityNotice, setAvailabilityNotice] = useState<string | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [seenHashes, setSeenHashes] = useState<string[]>([])
   const [savedHashes, setSavedHashes] = useState<Set<string>>(() => new Set())
@@ -43,6 +47,7 @@ export function RecommendationsPage() {
       style: ClothingStyle | null,
       anchorId: string | null,
       excludeHashes: string[],
+      withLaundry: boolean,
     ) => {
       const seq = ++requestSeqRef.current
 
@@ -52,6 +57,7 @@ export function RecommendationsPage() {
           anchorItemId: anchorId,
           excludeHashes: excludeHashes.length > 0 ? excludeHashes : undefined,
           count: 5,
+          includeLaundry: withLaundry || undefined,
         },
         {
           onSuccess: (response) => {
@@ -62,6 +68,8 @@ export function RecommendationsPage() {
             setErrorMessage(null)
             setOutfits(response.outfits)
             setMissingRequirements(response.missingRequirements)
+            setHasLaundryExcluded(response.hasLaundryExcluded)
+            setAvailabilityNotice(response.availabilityNotice)
             setHasMore(response.hasMore)
 
             const newHashes = response.outfits.map((o) => o.combinationHash)
@@ -76,6 +84,8 @@ export function RecommendationsPage() {
 
             setOutfits([])
             setMissingRequirements([])
+            setHasLaundryExcluded(false)
+            setAvailabilityNotice(null)
             setHasMore(false)
             setErrorMessage(
               err instanceof ApiError
@@ -90,14 +100,15 @@ export function RecommendationsPage() {
   )
 
   useEffect(() => {
-    runGenerate(selectedStyle, anchorItemId, [])
-  }, [selectedStyle, anchorItemId, runGenerate])
+    runGenerate(selectedStyle, anchorItemId, [], includeLaundry)
+  }, [selectedStyle, anchorItemId, includeLaundry, runGenerate])
 
   const handleStyleChange = (style: ClothingStyle | null) => {
     if (style === selectedStyle) {
       return
     }
     setSelectedStyle(style)
+    setIncludeLaundry(false)
     setSeenHashes([])
   }
 
@@ -125,12 +136,17 @@ export function RecommendationsPage() {
   }
 
   const handleLoadMore = () => {
-    runGenerate(selectedStyle, anchorItemId, seenHashes)
+    runGenerate(selectedStyle, anchorItemId, seenHashes, includeLaundry)
   }
 
   const handleRestart = () => {
     setSeenHashes([])
-    runGenerate(selectedStyle, anchorItemId, [])
+    runGenerate(selectedStyle, anchorItemId, [], includeLaundry)
+  }
+
+  const handleIncludeLaundry = (nextValue: boolean) => {
+    setSeenHashes([])
+    setIncludeLaundry(nextValue)
   }
 
   const anchorItemName = anchorItemId
@@ -218,6 +234,30 @@ export function RecommendationsPage() {
           </div>
         )}
 
+        {availabilityNotice && (
+          <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900">
+            <WashingMachine className="h-4 w-4 shrink-0 text-sky-600" />
+            <span>{availabilityNotice}</span>
+          </div>
+        )}
+
+        {includeLaundry && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900">
+            <div className="flex items-center gap-2">
+              <WashingMachine className="h-4 w-4 shrink-0 text-sky-600" />
+              <span>Показано варіанти з урахуванням речей у пранні</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleIncludeLaundry(false)}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-sky-800 hover:bg-sky-100"
+            >
+              <X className="h-3.5 w-3.5" />
+              Сховати
+            </button>
+          </div>
+        )}
+
         {isPending && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {Array.from({ length: 4 }).map((_, idx) => (
@@ -247,12 +287,24 @@ export function RecommendationsPage() {
                 <li key={req}>• {req}</li>
               ))}
             </ul>
-            <Link
-              to="/wardrobe"
-              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
-            >
-              Перейти до шафи
-            </Link>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {hasLaundryExcluded && !includeLaundry && (
+                <button
+                  type="button"
+                  onClick={() => handleIncludeLaundry(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                >
+                  <WashingMachine className="h-3.5 w-3.5" />
+                  Показати з урахуванням речей у пранні
+                </button>
+              )}
+              <Link
+                to="/wardrobe"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                Перейти до шафи
+              </Link>
+            </div>
           </div>
         )}
 

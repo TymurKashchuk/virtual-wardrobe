@@ -1,8 +1,11 @@
 import { apiFetch } from './client'
 import type {
   CategoryDto,
+  ClearLaundryResponse,
   ClothingStyle,
   ColorDto,
+  ItemAvailabilityResponse,
+  ItemAvailabilityStatus,
   ItemDto,
   ItemFilterParams,
   OutfitSummaryDto,
@@ -43,6 +46,10 @@ export function getItems(params: ItemFilterParams = {}): Promise<PagedResult<Ite
 
   params.categoryIds?.forEach((id) => query.append('categoryIds', String(id)))
   params.colorIds?.forEach((id) => query.append('colorIds', String(id)))
+
+  if (params.availabilityStatus !== undefined) {
+    query.set('availabilityStatus', String(params.availabilityStatus))
+  }
 
   if (params.search?.trim()) {
     query.set('search', params.search.trim())
@@ -118,6 +125,22 @@ export function getItemOutfits(id: string): Promise<OutfitSummaryDto[]> {
 
 export function deleteItem(id: string): Promise<void> {
   return apiFetch<void>(`/api/v1/items/${id}`, { method: 'DELETE' })
+}
+
+export function updateItemAvailability(
+  id: string,
+  status: ItemAvailabilityStatus,
+): Promise<ItemAvailabilityResponse> {
+  return apiFetch<ItemAvailabilityResponse>(`/api/v1/items/${id}/availability`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export function clearLaundry(): Promise<ClearLaundryResponse> {
+  return apiFetch<ClearLaundryResponse>('/api/v1/items/laundry/clear', {
+    method: 'POST',
+  })
 }
 
 export function getItemThumbPath(id: string): string {

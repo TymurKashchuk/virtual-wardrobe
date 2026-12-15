@@ -12,5 +12,6 @@ public record OutfitSummaryDto(
     IReadOnlyList<string> ItemThumbKeys,
     IReadOnlyList<Guid> ItemIds,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    int UnavailableItemsCount = 0
 );

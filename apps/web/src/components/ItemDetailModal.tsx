@@ -1,16 +1,34 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, Layers, Pencil, Sparkles, Star, Trash2, X } from 'lucide-react'
+import {
+  Archive,
+  CheckCircle2,
+  ImagePlus,
+  Layers,
+  Pencil,
+  Sparkles,
+  Star,
+  Trash2,
+  WashingMachine,
+  X,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemPhotoPath } from '../api/items'
 import {
   CLOTHING_STYLE_LABELS,
   ClothingStyle,
+  ITEM_AVAILABILITY_LABELS,
+  ItemAvailabilityStatus,
   type CategoryDto,
   type ColorDto,
   type ItemDto,
 } from '../api/types'
-import { useDeleteItem, useItemOutfits, useUpdateItem } from '../hooks/useWardrobeQueries'
+import {
+  useDeleteItem,
+  useItemOutfits,
+  useUpdateItem,
+  useUpdateItemAvailability,
+} from '../hooks/useWardrobeQueries'
 import { AuthImage } from './AuthImage'
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
@@ -33,6 +51,7 @@ export function ItemDetailModal({
 }: ItemDetailModalProps) {
   const deleteItemMutation = useDeleteItem()
   const updateItemMutation = useUpdateItem()
+  const updateAvailabilityMutation = useUpdateItemAvailability()
 
   const [isEditing, setIsEditing] = useState(false)
   const { data: itemOutfits, isLoading: isOutfitsLoading } = useItemOutfits(
@@ -180,6 +199,26 @@ export function ItemDetailModal({
     }
   }
 
+  const handleAvailabilityChange = async (nextStatus: ItemAvailabilityStatus) => {
+    if (nextStatus === item.availabilityStatus) {
+      return
+    }
+    setError(null)
+    try {
+      await updateAvailabilityMutation.mutateAsync({
+        id: item.id,
+        status: nextStatus,
+      })
+      onUpdated({ ...item, availabilityStatus: nextStatus })
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Не вдалося оновити статус доступності.',
+      )
+    }
+  }
+
   const photoSrc =
     photoVersion > 1
       ? `${getItemPhotoPath(item.id)}?v=${photoVersion}`
@@ -254,6 +293,51 @@ export function ItemDetailModal({
                   {item.notes}
                 </p>
               )}
+
+              <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                <p className="text-xs font-medium text-slate-500">
+                  Статус доступності
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      {
+                        status: ItemAvailabilityStatus.Available,
+                        icon: CheckCircle2,
+                        activeClass: 'border-emerald-600 bg-emerald-600 text-white',
+                      },
+                      {
+                        status: ItemAvailabilityStatus.InLaundry,
+                        icon: WashingMachine,
+                        activeClass: 'border-sky-600 bg-sky-600 text-white',
+                      },
+                      {
+                        status: ItemAvailabilityStatus.Archived,
+                        icon: Archive,
+                        activeClass: 'border-slate-800 bg-slate-800 text-white',
+                      },
+                    ] as const
+                  ).map(({ status, icon: Icon, activeClass }) => {
+                    const active = item.availabilityStatus === status
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={updateAvailabilityMutation.isPending}
+                        onClick={() => void handleAvailabilityChange(status)}
+                        className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition disabled:opacity-50 ${
+                          active
+                            ? activeClass
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {ITEM_AVAILABILITY_LABELS[status]}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
 
               {(isOutfitsLoading || (itemOutfits && itemOutfits.length > 0)) && (
                 <div className="space-y-1.5 border-t border-slate-100 pt-3">
