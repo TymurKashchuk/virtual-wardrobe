@@ -3,6 +3,7 @@ using Wardrobe.Application.Common.Interfaces;
 using Wardrobe.Application.Common.Models;
 using Wardrobe.Application.Outfits.Models;
 using Wardrobe.Domain.Entities;
+using Wardrobe.Domain.Enums;
 
 namespace Wardrobe.Application.Outfits.Services;
 
@@ -95,7 +96,10 @@ public class OutfitService : IOutfitService
                     .Select(oi => oi.ItemId)
                     .ToList(),
                 o.CreatedAt,
-                o.UpdatedAt
+                o.UpdatedAt,
+                o.OutfitItems.Count(oi =>
+                    oi.Item != null &&
+                    oi.Item.AvailabilityStatus != ItemAvailabilityStatus.Available)
             ))
             .ToListAsync(cancellationToken);
 
@@ -138,7 +142,8 @@ public class OutfitService : IOutfitService
                 oi.Item.Category.NameUk,
                 oi.Item.ThumbKey,
                 oi.Position,
-                oi.Item.ItemColors.FirstOrDefault(c => c.IsPrimary)?.Color?.Hex
+                oi.Item.ItemColors.FirstOrDefault(c => c.IsPrimary)?.Color?.Hex,
+                oi.Item.AvailabilityStatus
             ))
             .ToList();
 
@@ -294,7 +299,10 @@ public class OutfitService : IOutfitService
                     .Select(oi => oi.ItemId)
                     .ToList(),
                 o.CreatedAt,
-                o.UpdatedAt
+                o.UpdatedAt,
+                o.OutfitItems.Count(oi =>
+                    oi.Item != null &&
+                    oi.Item.AvailabilityStatus != ItemAvailabilityStatus.Available)
             ))
             .ToListAsync(cancellationToken);
 

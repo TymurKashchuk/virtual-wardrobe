@@ -1,3 +1,5 @@
+using Wardrobe.Domain.Enums;
+
 namespace Wardrobe.Application.Outfits.Models;
 
 public record OutfitItemDto(
@@ -8,5 +10,6 @@ public record OutfitItemDto(
     string CategoryNameUk,
     string? ThumbKey,
     short Position,
-    string? PrimaryColorHex
+    string? PrimaryColorHex,
+    ItemAvailabilityStatus AvailabilityStatus = ItemAvailabilityStatus.Available
 );

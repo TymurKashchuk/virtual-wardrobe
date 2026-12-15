@@ -6,6 +6,7 @@ using Wardrobe.Application.Items.Models;
 using Wardrobe.Application.Recommendations.Engine;
 using Wardrobe.Application.Recommendations.Models;
 using Wardrobe.Domain.Entities;
+using Wardrobe.Domain.Enums;
 
 namespace Wardrobe.Application.Recommendations.Services;
 
@@ -35,6 +36,8 @@ public class RecommendationService : IRecommendationService
                 .ThenInclude(ic => ic.Color)
             .ToListAsync(cancellationToken);
 
+        string? availabilityNotice = null;
+
         if (request.AnchorItemId.HasValue)
         {
             var anchorItem = userItems.FirstOrDefault(i => i.Id == request.AnchorItemId.Value);
@@ -47,19 +50,49 @@ public class RecommendationService : IRecommendationService
             {
                 throw new InvalidOperationException("Anchor item does not match the selected style.");
             }
+
+            availabilityNotice = anchorItem.AvailabilityStatus switch
+            {
+                ItemAvailabilityStatus.InLaundry => "Опорна річ зараз у пранні — її включено до підбору за вашим вибором.",
+                ItemAvailabilityStatus.Archived => "Опорна річ зараз в архіві — її включено до підбору за вашим вибором.",
+                _ => null
+            };
         }
 
+        var eligibleItems = userItems
+            .Where(i =>
+                i.AvailabilityStatus == ItemAvailabilityStatus.Available ||
+                (request.IncludeLaundry && i.AvailabilityStatus == ItemAvailabilityStatus.InLaundry) ||
+                (request.AnchorItemId.HasValue && i.Id == request.AnchorItemId.Value))
+            .ToList();
+
         var filteredItems = request.Style.HasValue
-            ? userItems.Where(i => i.Style == request.Style.Value).ToList()
-            : userItems;
+            ? eligibleItems.Where(i => i.Style == request.Style.Value).ToList()
+            : eligibleItems;
 
         var missingRequirements = GetMissingRequirements(filteredItems);
         if (missingRequirements.Count > 0)
         {
+            var hasLaundryExcluded = false;
+            if (!request.IncludeLaundry)
+            {
+                var styleMatchingLaundry = userItems.Any(i =>
+                    i.AvailabilityStatus == ItemAvailabilityStatus.InLaundry &&
+                    (!request.Style.HasValue || i.Style == request.Style.Value));
+
+                if (styleMatchingLaundry)
+                {
+                    hasLaundryExcluded = true;
+                    missingRequirements.Add("Частина речей зараз у пранні — ви можете показати варіанти з їх урахуванням.");
+                }
+            }
+
             return new RecommendationResponse(
                 Array.Empty<RecommendedOutfitDto>(),
                 missingRequirements,
-                false);
+                false,
+                hasLaundryExcluded,
+                availabilityNotice);
         }
 
         var itemUsageCounts = await _dbContext.OutfitItems
@@ -70,7 +103,7 @@ public class RecommendationService : IRecommendationService
             .ToDictionaryAsync(x => x.ItemId, x => x.Count, cancellationToken);
 
         var generationResult = OutfitRecommendationEngine.Generate(
-            userItems,
+            eligibleItems,
             itemUsageCounts,
             request,
             _options);
@@ -89,7 +122,9 @@ public class RecommendationService : IRecommendationService
         return new RecommendationResponse(
             outfits,
             Array.Empty<string>(),
-            generationResult.HasMore);
+            generationResult.HasMore,
+            false,
+            availabilityNotice);
     }
 
     private static List<string> GetMissingRequirements(IReadOnlyList<Item> items)
