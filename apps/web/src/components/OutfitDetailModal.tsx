@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { Copy, Layers, Pencil, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { Archive, Copy, Layers, Pencil, Sparkles, Star, Trash2, WashingMachine, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemThumbPath } from '../api/items'
 import {
   CLOTHING_STYLE_LABELS,
+  ItemAvailabilityStatus,
   OUTFIT_SOURCE_LABELS,
   OutfitSource,
   type ClothingStyle,
@@ -227,36 +228,60 @@ export function OutfitDetailModal({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {outfit.items.map((item) => (
-                  <div
-                    key={item.itemId}
-                    className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-                  >
-                    <div className="aspect-[3/4] w-full overflow-hidden bg-slate-100">
-                      <AuthImage
-                        src={getItemThumbPath(item.itemId)}
-                        alt={item.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="p-2">
-                      <p className="line-clamp-1 text-xs font-semibold text-slate-900">
-                        {item.name}
-                      </p>
-                      <div className="mt-1 flex items-center justify-between gap-1">
-                        <span className="line-clamp-1 text-[11px] text-slate-500">
-                          {item.categoryNameUk}
-                        </span>
-                        {item.primaryColorHex && (
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
-                            style={{ backgroundColor: item.primaryColorHex }}
-                          />
+                {outfit.items.map((item) => {
+                  const isInLaundry =
+                    item.availabilityStatus === ItemAvailabilityStatus.InLaundry
+                  const isArchived =
+                    item.availabilityStatus === ItemAvailabilityStatus.Archived
+                  return (
+                    <div
+                      key={item.itemId}
+                      className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                    >
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100">
+                        <AuthImage
+                          src={getItemThumbPath(item.itemId)}
+                          alt={item.name}
+                          className={`h-full w-full object-cover ${
+                            isArchived
+                              ? 'opacity-55 grayscale-[40%]'
+                              : isInLaundry
+                                ? 'opacity-75'
+                                : ''
+                          }`}
+                        />
+                        {isInLaundry && (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-sky-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            <WashingMachine className="h-2.5 w-2.5" />
+                            У пранні
+                          </span>
+                        )}
+                        {isArchived && (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-slate-700/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            <Archive className="h-2.5 w-2.5" />
+                            Архів
+                          </span>
                         )}
                       </div>
+                      <div className="p-2">
+                        <p className="line-clamp-1 text-xs font-semibold text-slate-900">
+                          {item.name}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-1">
+                          <span className="line-clamp-1 text-[11px] text-slate-500">
+                            {item.categoryNameUk}
+                          </span>
+                          {item.primaryColorHex && (
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                              style={{ backgroundColor: item.primaryColorHex }}
+                            />
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
 
               {outfit.notes && (
