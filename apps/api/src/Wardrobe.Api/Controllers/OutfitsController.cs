@@ -13,20 +13,26 @@ namespace Wardrobe.Api.Controllers;
 public class OutfitsController : ControllerBase
 {
     private readonly IOutfitService _outfitService;
+    private readonly IOutfitShareService _outfitShareService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IValidator<CreateOutfitRequest> _createValidator;
     private readonly IValidator<UpdateOutfitRequest> _updateValidator;
+    private readonly IValidator<CreateShareLinkRequest> _shareLinkValidator;
 
     public OutfitsController(
         IOutfitService outfitService,
+        IOutfitShareService outfitShareService,
         ICurrentUserService currentUserService,
         IValidator<CreateOutfitRequest> createValidator,
-        IValidator<UpdateOutfitRequest> updateValidator)
+        IValidator<UpdateOutfitRequest> updateValidator,
+        IValidator<CreateShareLinkRequest> shareLinkValidator)
     {
         _outfitService = outfitService;
+        _outfitShareService = outfitShareService;
         _currentUserService = currentUserService;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _shareLinkValidator = shareLinkValidator;
     }
 
     [HttpPost]
@@ -198,6 +204,94 @@ public class OutfitsController : ControllerBase
         {
             var isFavorite = await _outfitService.ToggleFavoriteAsync(userId.Value, id, cancellationToken);
             return Ok(new { isFavorite });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id:guid}/share")]
+    [ProducesResponseType(typeof(ShareLinkStatusResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetShareStatus(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var status = await _outfitShareService.GetShareStatusAsync(userId.Value, id, cancellationToken);
+            return Ok(status);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:guid}/share")]
+    [ProducesResponseType(typeof(ShareLinkResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CreateShareLink(
+        Guid id,
+        [FromBody] CreateShareLinkRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var effectiveRequest = request ?? new CreateShareLinkRequest();
+        var validationResult = await _shareLinkValidator.ValidateAsync(effectiveRequest, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(validationResult.ToDictionary());
+        }
+
+        try
+        {
+            var response = await _outfitShareService.CreateOrRotateShareLinkAsync(
+                userId.Value,
+                id,
+                effectiveRequest,
+                cancellationToken);
+            return Ok(response);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:guid}/share")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevokeShareLink(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            await _outfitShareService.RevokeShareLinkAsync(userId.Value, id, cancellationToken);
+            return NoContent();
         }
         catch (KeyNotFoundException ex)
         {
