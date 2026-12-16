@@ -1,10 +1,13 @@
 import { apiFetch } from './client'
 import type {
   CreateOutfitRequest,
+  CreateShareLinkRequest,
   OutfitDto,
   OutfitFilterParams,
   OutfitSummaryDto,
   PagedResult,
+  ShareLinkResponse,
+  ShareLinkStatusResponse,
   ToggleFavoriteResponse,
   UpdateOutfitRequest,
 } from './types'
@@ -72,5 +75,25 @@ export function duplicateOutfit(id: string): Promise<OutfitDto> {
 export function toggleOutfitFavorite(id: string): Promise<ToggleFavoriteResponse> {
   return apiFetch<ToggleFavoriteResponse>(`/api/v1/outfits/${id}/favorite`, {
     method: 'POST',
+  })
+}
+
+export function getOutfitShareStatus(id: string): Promise<ShareLinkStatusResponse> {
+  return apiFetch<ShareLinkStatusResponse>(`/api/v1/outfits/${id}/share`)
+}
+
+export function createOutfitShareLink(
+  id: string,
+  payload: CreateShareLinkRequest,
+): Promise<ShareLinkResponse> {
+  return apiFetch<ShareLinkResponse>(`/api/v1/outfits/${id}/share`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function revokeOutfitShareLink(id: string): Promise<void> {
+  return apiFetch<void>(`/api/v1/outfits/${id}/share`, {
+    method: 'DELETE',
   })
 }
