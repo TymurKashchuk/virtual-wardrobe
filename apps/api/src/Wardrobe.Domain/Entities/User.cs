@@ -20,4 +20,5 @@ public class User
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Item> Items { get; set; } = new List<Item>();
     public ICollection<Outfit> Outfits { get; set; } = new List<Outfit>();
+    public ICollection<OutfitShareLink> OutfitShareLinks { get; set; } = new List<OutfitShareLink>();
 }

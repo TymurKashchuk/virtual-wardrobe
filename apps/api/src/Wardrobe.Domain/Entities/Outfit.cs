@@ -17,4 +17,5 @@ public class Outfit : IUserOwnedEntity
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public ICollection<OutfitItem> OutfitItems { get; set; } = new List<OutfitItem>();
+    public OutfitShareLink? ShareLink { get; set; }
 }
