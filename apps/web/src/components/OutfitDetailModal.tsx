@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Archive, Copy, Layers, Pencil, Sparkles, Star, Trash2, WashingMachine, X } from 'lucide-react'
+import { Archive, Copy, Download, Layers, Pencil, Share2, Sparkles, Star, Trash2, WashingMachine, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemThumbPath } from '../api/items'
@@ -18,6 +18,8 @@ import {
   useUpdateOutfit,
 } from '../hooks/useOutfitsQueries'
 import { AuthImage } from './AuthImage'
+import { ShareOutfitModal } from './ShareOutfitModal'
+import { exportOutfitPng } from '../utils/exportOutfitPng'
 
 interface OutfitDetailModalProps {
   outfitId: string
@@ -38,6 +40,8 @@ export function OutfitDetailModal({
 
   const [isEditing, setIsEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [isShareOpen, setIsShareOpen] = useState(false)
+  const [isExportingPng, setIsExportingPng] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const [nameDraft, setNameDraft] = useState('')
@@ -48,7 +52,8 @@ export function OutfitDetailModal({
     toggleFavoriteMutation.isPending ||
     duplicateMutation.isPending ||
     updateMutation.isPending ||
-    deleteMutation.isPending
+    deleteMutation.isPending ||
+    isExportingPng
 
   const startEditing = () => {
     if (!outfit) {
@@ -133,6 +138,30 @@ export function OutfitDetailModal({
       setActionError(
         err instanceof ApiError ? err.message : 'Не вдалося видалити образ.',
       )
+    }
+  }
+
+  const handleDownloadPng = async () => {
+    if (!outfit) {
+      return
+    }
+    setActionError(null)
+    setIsExportingPng(true)
+    try {
+      await exportOutfitPng({
+        name: outfit.name,
+        style: outfit.style,
+        items: outfit.items.map((item) => ({
+          name: item.name,
+          categoryNameUk: item.categoryNameUk,
+          primaryColorHex: item.primaryColorHex,
+          thumbSrc: getItemThumbPath(item.itemId),
+        })),
+      })
+    } catch {
+      setActionError('Не вдалося сформувати PNG-картку образу.')
+    } finally {
+      setIsExportingPng(false)
     }
   }
 
@@ -328,6 +357,26 @@ export function OutfitDetailModal({
                         <Copy className="h-3.5 w-3.5" />
                         {duplicateMutation.isPending ? 'Копіюємо...' : 'Дублювати'}
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setIsShareOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        Поділитися
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleDownloadPng()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {isExportingPng ? 'Генерація...' : 'Завантажити PNG'}
+                      </button>
                     </div>
 
                     <button
@@ -465,6 +514,14 @@ export function OutfitDetailModal({
           )}
         </div>
       </div>
+
+      {outfit && isShareOpen && (
+        <ShareOutfitModal
+          outfitId={outfit.id}
+          outfitName={outfit.name}
+          onClose={() => setIsShareOpen(false)}
+        />
+      )}
     </div>
   )
 }
