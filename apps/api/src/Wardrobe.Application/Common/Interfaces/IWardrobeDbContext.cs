@@ -13,6 +13,7 @@ public interface IWardrobeDbContext
     DbSet<ItemColor> ItemColors { get; }
     DbSet<Outfit> Outfits { get; }
     DbSet<OutfitItem> OutfitItems { get; }
+    DbSet<OutfitShareLink> OutfitShareLinks { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

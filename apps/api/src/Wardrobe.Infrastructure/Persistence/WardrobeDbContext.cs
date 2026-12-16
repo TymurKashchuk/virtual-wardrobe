@@ -24,6 +24,7 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
     public DbSet<ItemColor> ItemColors => Set<ItemColor>();
     public DbSet<Outfit> Outfits => Set<Outfit>();
     public DbSet<OutfitItem> OutfitItems => Set<OutfitItem>();
+    public DbSet<OutfitShareLink> OutfitShareLinks => Set<OutfitShareLink>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -50,6 +51,11 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
             _currentUserService == null ||
             !_currentUserService.IsAuthenticated ||
             oi.Outfit!.UserId == _currentUserService.UserId);
+
+        modelBuilder.Entity<OutfitShareLink>().HasQueryFilter(sl =>
+            _currentUserService == null ||
+            !_currentUserService.IsAuthenticated ||
+            sl.UserId == _currentUserService.UserId);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
