@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IItemService, ItemService>();
         services.AddScoped<IOutfitService, OutfitService>();
+        services.AddScoped<IOutfitShareService, OutfitShareService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IRecommendationService, RecommendationService>();
 

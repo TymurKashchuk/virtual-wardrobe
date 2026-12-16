@@ -419,6 +419,45 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.ToTable("outfit_items", (string)null);
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.OutfitShareLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OutfitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutfitId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("outfit_share_links", (string)null);
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -575,6 +614,25 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.Navigation("Outfit");
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.OutfitShareLink", b =>
+                {
+                    b.HasOne("Wardrobe.Domain.Entities.Outfit", "Outfit")
+                        .WithOne("ShareLink")
+                        .HasForeignKey("Wardrobe.Domain.Entities.OutfitShareLink", "OutfitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Wardrobe.Domain.Entities.User", "User")
+                        .WithMany("OutfitShareLinks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Outfit");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("Wardrobe.Domain.Entities.User", "User")
@@ -606,11 +664,15 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Wardrobe.Domain.Entities.Outfit", b =>
                 {
                     b.Navigation("OutfitItems");
+
+                    b.Navigation("ShareLink");
                 });
 
             modelBuilder.Entity("Wardrobe.Domain.Entities.User", b =>
                 {
                     b.Navigation("Items");
+
+                    b.Navigation("OutfitShareLinks");
 
                     b.Navigation("Outfits");
 
