@@ -8,6 +8,7 @@ import { OutfitsPage } from './pages/OutfitsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RecommendationsPage } from './pages/RecommendationsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SharedOutfitPage } from './pages/SharedOutfitPage'
 import { WardrobePage } from './pages/WardrobePage'
 
 export function App() {
@@ -16,6 +17,7 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/confirm-email" element={<ConfirmEmailPage />} />
+          <Route path="/shared/outfits/:token" element={<SharedOutfitPage />} />
 
           <Route element={<GuestOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
