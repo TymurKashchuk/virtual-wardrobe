@@ -6,15 +6,20 @@ import {
 } from '@tanstack/react-query'
 import {
   createOutfit,
+  createOutfitShareLink,
   deleteOutfit,
   duplicateOutfit,
   getOutfit,
   getOutfits,
+  getOutfitShareStatus,
+  revokeOutfitShareLink,
   toggleOutfitFavorite,
   updateOutfit,
 } from '../api/outfits'
+import { getSharedOutfit } from '../api/sharedOutfits'
 import type {
   CreateOutfitRequest,
+  CreateShareLinkRequest,
   OutfitDto,
   OutfitFilterParams,
   UpdateOutfitRequest,
@@ -30,6 +35,8 @@ export const outfitKeys = {
   list: (filters: OutfitsQueryFilters) => [...outfitKeys.lists(), filters] as const,
   details: () => [...outfitKeys.all, 'detail'] as const,
   detail: (id: string) => [...outfitKeys.details(), id] as const,
+  shareStatus: (id: string) => [...outfitKeys.detail(id), 'share-status'] as const,
+  sharedPublic: (token: string) => ['shared-outfit', token] as const,
 }
 
 export function useInfiniteOutfits(filters: OutfitsQueryFilters = {}) {
@@ -121,5 +128,58 @@ export function useToggleOutfitFavorite() {
       )
       void queryClient.invalidateQueries({ queryKey: outfitKeys.lists() })
     },
+  })
+}
+
+export function useOutfitShareStatus(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: outfitKeys.shareStatus(id ?? ''),
+    queryFn: () => getOutfitShareStatus(id!),
+    enabled: Boolean(id) && enabled,
+  })
+}
+
+export interface CreateOutfitShareLinkVariables {
+  id: string
+  payload: CreateShareLinkRequest
+}
+
+export function useCreateOutfitShareLink() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, payload }: CreateOutfitShareLinkVariables) =>
+      createOutfitShareLink(id, payload),
+    onSuccess: (created, { id }) => {
+      queryClient.setQueryData(outfitKeys.shareStatus(id), {
+        isActive: true,
+        expiresAt: created.expiresAt,
+        createdAt: new Date().toISOString(),
+      })
+    },
+  })
+}
+
+export function useRevokeOutfitShareLink() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => revokeOutfitShareLink(id),
+    onSuccess: (_data, id) => {
+      queryClient.setQueryData(outfitKeys.shareStatus(id), {
+        isActive: false,
+        expiresAt: null,
+        createdAt: null,
+      })
+    },
+  })
+}
+
+export function useSharedOutfit(token: string | undefined) {
+  return useQuery({
+    queryKey: outfitKeys.sharedPublic(token ?? ''),
+    queryFn: () => getSharedOutfit(token!),
+    enabled: Boolean(token),
+    retry: false,
   })
 }
