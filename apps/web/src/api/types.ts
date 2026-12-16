@@ -231,6 +231,40 @@ export interface ToggleFavoriteResponse {
   isFavorite: boolean
 }
 
+export type ShareExpirationHours = 24 | 168 | null
+
+export interface CreateShareLinkRequest {
+  expiresInHours: ShareExpirationHours
+}
+
+export interface ShareLinkResponse {
+  token: string
+  shareUrl: string
+  expiresAt: string | null
+}
+
+export interface ShareLinkStatusResponse {
+  isActive: boolean
+  expiresAt: string | null
+  createdAt: string | null
+}
+
+export interface SharedOutfitItemDto {
+  itemId: string
+  name: string
+  categoryNameUk: string
+  primaryColorHex: string | null
+  thumbUrl: string
+}
+
+export interface SharedOutfitDto {
+  name: string
+  style: ClothingStyle | null
+  authorDisplayName: string | null
+  items: SharedOutfitItemDto[]
+  expiresAt: string | null
+}
+
 export interface CategorySummaryDto {
   categoryId: number
   code: string
