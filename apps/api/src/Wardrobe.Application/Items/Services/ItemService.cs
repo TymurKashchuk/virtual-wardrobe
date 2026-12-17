@@ -14,15 +14,21 @@ public class ItemService : IItemService
     private readonly IWardrobeDbContext _dbContext;
     private readonly IImageProcessorService _imageProcessor;
     private readonly IFileStorageService _fileStorage;
+    private readonly IBackgroundRemovalService? _backgroundRemoval;
+    private readonly IGarmentClassifierService? _garmentClassifier;
 
     public ItemService(
         IWardrobeDbContext dbContext,
         IImageProcessorService imageProcessor,
-        IFileStorageService fileStorage)
+        IFileStorageService fileStorage,
+        IBackgroundRemovalService? backgroundRemoval = null,
+        IGarmentClassifierService? garmentClassifier = null)
     {
         _dbContext = dbContext;
         _imageProcessor = imageProcessor;
         _fileStorage = fileStorage;
+        _backgroundRemoval = backgroundRemoval;
+        _garmentClassifier = garmentClassifier;
     }
 
     public async Task<ItemDto> CreateItemAsync(
@@ -44,6 +50,11 @@ public class ItemService : IItemService
         if (category == null)
         {
             throw new InvalidOperationException("Selected category does not exist.");
+        }
+
+        if (request.GarmentTypeId.HasValue)
+        {
+            await EnsureValidGarmentTypeAsync(request.GarmentTypeId.Value, request.CategoryId, cancellationToken);
         }
 
         var secondaryColors = request.SecondaryColorIds?.Distinct().ToList() ?? new List<short>();
@@ -75,17 +86,30 @@ public class ItemService : IItemService
             processed.ThumbnailBytes, 
             cancellationToken);
 
+        var (cutoutKey, textureKey) = await TryGenerateAndSaveAiAssetsAsync(
+            userId,
+            itemId,
+            null,
+            processed.PhotoBytes,
+            cancellationToken);
+
+        var resolvedGarmentTypeId = request.GarmentTypeId
+            ?? await TryDetectGarmentTypeIdAsync(request.CategoryId, processed.PhotoBytes, cancellationToken);
+
         var item = new Item
         {
             Id = itemId,
             UserId = userId,
             Name = request.Name.Trim(),
             CategoryId = request.CategoryId,
+            GarmentTypeId = resolvedGarmentTypeId,
             Style = request.Style,
             Seasons = request.Seasons,
             Notes = request.Notes?.Trim(),
             PhotoKey = photoKey,
             ThumbKey = thumbKey,
+            PhotoCutoutKey = cutoutKey,
+            TextureKey = textureKey,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -109,7 +133,7 @@ public class ItemService : IItemService
         }
         catch
         {
-            await DeleteFilesSafelyAsync(photoKey, thumbKey);
+            await DeleteFilesSafelyAsync(photoKey, thumbKey, cutoutKey ?? string.Empty, textureKey ?? string.Empty);
             throw;
         }
 
@@ -171,6 +195,7 @@ public class ItemService : IItemService
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Include(i => i.Category)
+            .Include(i => i.GarmentType)
             .Include(i => i.ItemColors)
                 .ThenInclude(ic => ic.Color)
             .ToListAsync(cancellationToken);
@@ -238,11 +263,24 @@ public class ItemService : IItemService
         var item = await _dbContext.Items
             .AsNoTracking()
             .Include(i => i.Category)
+            .Include(i => i.GarmentType)
             .Include(i => i.ItemColors)
                 .ThenInclude(ic => ic.Color)
             .FirstOrDefaultAsync(i => i.Id == itemId && i.UserId == userId, cancellationToken);
 
         return item == null ? null : MapToDto(item);
+    }
+
+    public async Task<string?> GetItemCutoutKeyAsync(
+        Guid userId,
+        Guid itemId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.Id == itemId && i.UserId == userId)
+            .Select(i => i.PhotoCutoutKey)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<ItemDto> UpdateItemAsync(
@@ -268,6 +306,11 @@ public class ItemService : IItemService
             throw new InvalidOperationException("Selected category does not exist.");
         }
 
+        if (request.GarmentTypeId.HasValue)
+        {
+            await EnsureValidGarmentTypeAsync(request.GarmentTypeId.Value, request.CategoryId, cancellationToken);
+        }
+
         var secondaryColors = request.SecondaryColorIds?.Distinct().ToList() ?? new List<short>();
         var allColorIds = secondaryColors.Append(request.PrimaryColorId).Distinct().ToList();
 
@@ -279,8 +322,10 @@ public class ItemService : IItemService
             throw new InvalidOperationException("One or more selected colors do not exist.");
         }
 
+        var categoryChanged = item.CategoryId != request.CategoryId;
         item.Name = request.Name.Trim();
         item.CategoryId = request.CategoryId;
+        item.GarmentTypeId = request.GarmentTypeId ?? (categoryChanged ? null : item.GarmentTypeId);
         item.Style = request.Style;
         item.Seasons = request.Seasons;
         item.Notes = request.Notes?.Trim();
@@ -302,8 +347,12 @@ public class ItemService : IItemService
 
         string? oldPhotoKey = null;
         string? oldThumbKey = null;
+        string? oldCutoutKey = null;
+        string? oldTextureKey = null;
         string? newPhotoKey = null;
         string? newThumbKey = null;
+        string? newCutoutKey = null;
+        string? newTextureKey = null;
 
         if (request.NewPhotoStream != null)
         {
@@ -317,6 +366,8 @@ public class ItemService : IItemService
 
             oldPhotoKey = item.PhotoKey;
             oldThumbKey = item.ThumbKey;
+            oldCutoutKey = item.PhotoCutoutKey;
+            oldTextureKey = item.TextureKey;
 
             newPhotoKey = await _fileStorage.SaveFileAsync(
                 $"items/{userId}/{itemId}_{version}.webp",
@@ -328,8 +379,25 @@ public class ItemService : IItemService
                 processed.ThumbnailBytes,
                 cancellationToken);
 
+            (newCutoutKey, newTextureKey) = await TryGenerateAndSaveAiAssetsAsync(
+                userId,
+                itemId,
+                version,
+                processed.PhotoBytes,
+                cancellationToken);
+
             item.PhotoKey = newPhotoKey;
             item.ThumbKey = newThumbKey;
+            item.PhotoCutoutKey = newCutoutKey;
+            item.TextureKey = newTextureKey;
+
+            if (!request.GarmentTypeId.HasValue && item.GarmentTypeId == null)
+            {
+                item.GarmentTypeId = await TryDetectGarmentTypeIdAsync(
+                    request.CategoryId,
+                    processed.PhotoBytes,
+                    cancellationToken);
+            }
         }
 
         try
@@ -340,14 +408,22 @@ public class ItemService : IItemService
         {
             if (newPhotoKey != null && newThumbKey != null)
             {
-                await DeleteFilesSafelyAsync(newPhotoKey, newThumbKey);
+                await DeleteFilesSafelyAsync(
+                    newPhotoKey,
+                    newThumbKey,
+                    newCutoutKey ?? string.Empty,
+                    newTextureKey ?? string.Empty);
             }
             throw;
         }
 
         if (oldPhotoKey != null && oldThumbKey != null)
         {
-            await DeleteFilesSafelyAsync(oldPhotoKey, oldThumbKey);
+            await DeleteFilesSafelyAsync(
+                oldPhotoKey,
+                oldThumbKey,
+                oldCutoutKey ?? string.Empty,
+                oldTextureKey ?? string.Empty);
         }
 
         return await GetItemByIdAsync(userId, itemId, cancellationToken)
@@ -369,6 +445,8 @@ public class ItemService : IItemService
 
         var photoKey = item.PhotoKey;
         var thumbKey = item.ThumbKey;
+        var cutoutKey = item.PhotoCutoutKey;
+        var textureKey = item.TextureKey;
 
         var affectedOutfitIds = await _dbContext.OutfitItems
             .Where(oi => oi.ItemId == itemId)
@@ -397,7 +475,11 @@ public class ItemService : IItemService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        await DeleteFilesSafelyAsync(photoKey, thumbKey);
+        await DeleteFilesSafelyAsync(
+            photoKey,
+            thumbKey,
+            cutoutKey ?? string.Empty,
+            textureKey ?? string.Empty);
     }
 
     public async Task<ItemAvailabilityResponse> UpdateItemAvailabilityAsync(
@@ -467,6 +549,88 @@ public class ItemService : IItemService
         }
     }
 
+    private async Task EnsureValidGarmentTypeAsync(
+        short garmentTypeId,
+        short categoryId,
+        CancellationToken cancellationToken)
+    {
+        var garmentType = await _dbContext.GarmentTypes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(g => g.Id == garmentTypeId, cancellationToken);
+
+        if (garmentType == null)
+        {
+            throw new InvalidOperationException("Selected garment type does not exist.");
+        }
+
+        if (garmentType.CategoryId != categoryId)
+        {
+            throw new InvalidOperationException("Selected garment type does not belong to the selected category.");
+        }
+    }
+
+    private async Task<(string? CutoutKey, string? TextureKey)> TryGenerateAndSaveAiAssetsAsync(
+        Guid userId,
+        Guid itemId,
+        string? version,
+        byte[] photoBytes,
+        CancellationToken cancellationToken)
+    {
+        if (_backgroundRemoval == null)
+        {
+            return (null, null);
+        }
+
+        string? cutoutKey = null;
+        string? textureKey = null;
+        var suffix = string.IsNullOrEmpty(version) ? string.Empty : $"_{version}";
+
+        var cutoutBytes = await _backgroundRemoval.RemoveBackgroundAsync(photoBytes, "item.webp", cancellationToken);
+        if (cutoutBytes != null && cutoutBytes.Length > 0)
+        {
+            cutoutKey = await _fileStorage.SaveFileAsync(
+                $"items/{userId}/{itemId}{suffix}_cutout.webp",
+                cutoutBytes,
+                cancellationToken);
+        }
+
+        var textureBytes = await _backgroundRemoval.BuildGarmentTextureAsync(photoBytes, "item.webp", cancellationToken);
+        if (textureBytes != null && textureBytes.Length > 0)
+        {
+            textureKey = await _fileStorage.SaveFileAsync(
+                $"items/{userId}/{itemId}{suffix}_texture.webp",
+                textureBytes,
+                cancellationToken);
+        }
+
+        return (cutoutKey, textureKey);
+    }
+
+    private async Task<short?> TryDetectGarmentTypeIdAsync(
+        short categoryId,
+        byte[] photoBytes,
+        CancellationToken cancellationToken)
+    {
+        if (_garmentClassifier == null)
+        {
+            return null;
+        }
+
+        var classification = await _garmentClassifier.ClassifyAsync(photoBytes, "item.webp", cancellationToken);
+        if (classification == null || string.IsNullOrWhiteSpace(classification.GarmentTypeCode))
+        {
+            return null;
+        }
+
+        var matched = await _dbContext.GarmentTypes
+            .AsNoTracking()
+            .Where(g => g.CategoryId == categoryId && g.Code == classification.GarmentTypeCode)
+            .Select(g => (short?)g.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return matched;
+    }
+
     private static ItemDto MapToDto(Item item)
     {
         var colors = item.ItemColors
@@ -495,7 +659,11 @@ public class ItemService : IItemService
             item.ThumbKey,
             colors,
             item.CreatedAt,
-            item.UpdatedAt
+            item.UpdatedAt,
+            item.GarmentTypeId,
+            item.GarmentType?.Code,
+            item.GarmentType?.NameUk,
+            !string.IsNullOrWhiteSpace(item.PhotoCutoutKey)
         );
     }
 }

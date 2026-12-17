@@ -16,5 +16,9 @@ public record ItemDto(
     string ThumbKey,
     IReadOnlyList<ItemColorDto> Colors,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    short? GarmentTypeId = null,
+    string? GarmentTypeCode = null,
+    string? GarmentTypeNameUk = null,
+    bool HasCutout = false
 );
