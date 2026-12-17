@@ -48,6 +48,9 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.PhotoCutoutKey)
             .HasMaxLength(500);
 
+        builder.Property(i => i.TextureKey)
+            .HasMaxLength(500);
+
         builder.Property(i => i.CreatedAt)
             .IsRequired();
 
@@ -67,5 +70,10 @@ public class ItemConfiguration : IEntityTypeConfiguration<Item>
             .WithMany(c => c.Items)
             .HasForeignKey(i => i.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(i => i.GarmentType)
+            .WithMany(g => g.Items)
+            .HasForeignKey(i => i.GarmentTypeId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

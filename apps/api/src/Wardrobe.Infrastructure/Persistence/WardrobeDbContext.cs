@@ -19,6 +19,7 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<GarmentType> GarmentTypes => Set<GarmentType>();
     public DbSet<Color> Colors => Set<Color>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<ItemColor> ItemColors => Set<ItemColor>();

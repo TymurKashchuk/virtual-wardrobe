@@ -269,6 +269,182 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.GarmentType", b =>
+                {
+                    b.Property<short>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
+
+                    b.Property<short>("CategoryId")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("MeshKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameUk")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<short>("SortOrder")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("garment_types", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (short)1,
+                            CategoryId = (short)1,
+                            Code = "jacket",
+                            MeshKey = "meshes/jacket.glb",
+                            NameUk = "Куртка",
+                            SortOrder = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)2,
+                            CategoryId = (short)1,
+                            Code = "coat",
+                            MeshKey = "meshes/coat.glb",
+                            NameUk = "Пальто / тренч",
+                            SortOrder = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)3,
+                            CategoryId = (short)2,
+                            Code = "dress",
+                            MeshKey = "meshes/dress.glb",
+                            NameUk = "Сукня",
+                            SortOrder = (short)3
+                        },
+                        new
+                        {
+                            Id = (short)4,
+                            CategoryId = (short)3,
+                            Code = "tshirt",
+                            MeshKey = "meshes/tshirt.glb",
+                            NameUk = "Футболка",
+                            SortOrder = (short)4
+                        },
+                        new
+                        {
+                            Id = (short)5,
+                            CategoryId = (short)3,
+                            Code = "sweater",
+                            MeshKey = "meshes/sweater.glb",
+                            NameUk = "Светр / лонгслів",
+                            SortOrder = (short)5
+                        },
+                        new
+                        {
+                            Id = (short)6,
+                            CategoryId = (short)3,
+                            Code = "hoodie",
+                            MeshKey = "meshes/hoodie.glb",
+                            NameUk = "Худі",
+                            SortOrder = (short)6
+                        },
+                        new
+                        {
+                            Id = (short)7,
+                            CategoryId = (short)3,
+                            Code = "shirt",
+                            MeshKey = "meshes/shirt.glb",
+                            NameUk = "Сорочка",
+                            SortOrder = (short)7
+                        },
+                        new
+                        {
+                            Id = (short)8,
+                            CategoryId = (short)4,
+                            Code = "pants",
+                            MeshKey = "meshes/pants.glb",
+                            NameUk = "Штани / джинси",
+                            SortOrder = (short)8
+                        },
+                        new
+                        {
+                            Id = (short)9,
+                            CategoryId = (short)4,
+                            Code = "shorts",
+                            MeshKey = "meshes/shorts.glb",
+                            NameUk = "Шорти",
+                            SortOrder = (short)9
+                        },
+                        new
+                        {
+                            Id = (short)10,
+                            CategoryId = (short)4,
+                            Code = "skirt",
+                            MeshKey = "meshes/skirt.glb",
+                            NameUk = "Спідниця",
+                            SortOrder = (short)10
+                        },
+                        new
+                        {
+                            Id = (short)11,
+                            CategoryId = (short)5,
+                            Code = "sneakers",
+                            MeshKey = "meshes/sneakers.glb",
+                            NameUk = "Кросівки",
+                            SortOrder = (short)11
+                        },
+                        new
+                        {
+                            Id = (short)12,
+                            CategoryId = (short)5,
+                            Code = "shoes",
+                            MeshKey = "meshes/shoes.glb",
+                            NameUk = "Туфлі / черевики",
+                            SortOrder = (short)12
+                        },
+                        new
+                        {
+                            Id = (short)13,
+                            CategoryId = (short)6,
+                            Code = "headwear",
+                            MeshKey = "meshes/headwear.glb",
+                            NameUk = "Головний убір",
+                            SortOrder = (short)13
+                        },
+                        new
+                        {
+                            Id = (short)14,
+                            CategoryId = (short)6,
+                            Code = "eyewear",
+                            MeshKey = "meshes/eyewear.glb",
+                            NameUk = "Окуляри",
+                            SortOrder = (short)14
+                        },
+                        new
+                        {
+                            Id = (short)15,
+                            CategoryId = (short)6,
+                            Code = "bag",
+                            MeshKey = "meshes/bag.glb",
+                            NameUk = "Сумка / рюкзак",
+                            SortOrder = (short)15
+                        });
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.Item", b =>
                 {
                     b.Property<Guid>("Id")
@@ -285,6 +461,9 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<short?>("GarmentTypeId")
+                        .HasColumnType("smallint");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -314,6 +493,10 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("TextureKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("ThumbKey")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -328,6 +511,8 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("GarmentTypeId");
 
                     b.HasIndex("UserId", "AvailabilityStatus");
 
@@ -546,6 +731,17 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.GarmentType", b =>
+                {
+                    b.HasOne("Wardrobe.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.Item", b =>
                 {
                     b.HasOne("Wardrobe.Domain.Entities.Category", "Category")
@@ -554,6 +750,11 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Wardrobe.Domain.Entities.GarmentType", "GarmentType")
+                        .WithMany("Items")
+                        .HasForeignKey("GarmentTypeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Wardrobe.Domain.Entities.User", "User")
                         .WithMany("Items")
                         .HasForeignKey("UserId")
@@ -561,6 +762,8 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+
+                    b.Navigation("GarmentType");
 
                     b.Navigation("User");
                 });
@@ -652,6 +855,11 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Wardrobe.Domain.Entities.Color", b =>
                 {
                     b.Navigation("ItemColors");
+                });
+
+            modelBuilder.Entity("Wardrobe.Domain.Entities.GarmentType", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Wardrobe.Domain.Entities.Item", b =>
