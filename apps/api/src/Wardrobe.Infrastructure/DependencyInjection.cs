@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Wardrobe.Application.Common.Interfaces;
+using Wardrobe.Application.Common.Options;
 using Wardrobe.Infrastructure.Persistence;
 using Wardrobe.Infrastructure.Services;
 
@@ -29,6 +30,22 @@ public static class DependencyInjection
 
         services.AddSingleton<IFileStorageService, LocalFileStorageService>();
         services.AddSingleton<IImageProcessorService, SkiaImageProcessorService>();
+
+        var aiOptions = configuration.GetSection(AiServiceOptions.SectionName).Get<AiServiceOptions>()
+            ?? new AiServiceOptions();
+
+        services.AddHttpClient(HttpAiPhotoService.HttpClientName, client =>
+        {
+            if (Uri.TryCreate(aiOptions.BaseUrl, UriKind.Absolute, out var baseUri))
+            {
+                client.BaseAddress = baseUri;
+            }
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(aiOptions.TimeoutSeconds, 1, 60));
+        });
+
+        services.AddScoped<HttpAiPhotoService>();
+        services.AddScoped<IBackgroundRemovalService>(sp => sp.GetRequiredService<HttpAiPhotoService>());
+        services.AddScoped<IGarmentClassifierService>(sp => sp.GetRequiredService<HttpAiPhotoService>());
 
         return services;
     }

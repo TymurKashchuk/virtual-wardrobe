@@ -20,5 +20,17 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  ai-service:
+    build:
+      context: ../apps/ai-service
+      dockerfile: Dockerfile
+    container_name: wardrobe-ai-service
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    volumes:
+      - ai_models_cache:/cache
+
 volumes:
   postgres_data:
+  ai_models_cache:

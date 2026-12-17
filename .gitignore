@@ -38,3 +38,8 @@ docker-data/
 uploads/
 temp/
 storage/
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

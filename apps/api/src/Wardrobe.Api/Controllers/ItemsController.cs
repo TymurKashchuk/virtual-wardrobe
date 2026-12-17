@@ -73,7 +73,8 @@ public class ItemsController : ControllerBase
             stream,
             form.Photo.FileName,
             form.Photo.Length,
-            form.Seasons
+            form.Seasons,
+            form.GarmentTypeId
         );
 
         var validationResult = await _createValidator.ValidateAsync(request, cancellationToken);
@@ -212,6 +213,32 @@ public class ItemsController : ControllerBase
         return File(stream, "image/webp");
     }
 
+    [HttpGet("{id:guid}/cutout")]
+    public async Task<IActionResult> GetItemCutout(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var cutoutKey = await _itemService.GetItemCutoutKeyAsync(userId.Value, id, cancellationToken);
+        if (string.IsNullOrWhiteSpace(cutoutKey))
+        {
+            return NotFound();
+        }
+
+        var stream = await _fileStorage.GetFileAsync(cutoutKey, cancellationToken);
+        if (stream == null)
+        {
+            return NotFound();
+        }
+
+        return File(stream, "image/webp");
+    }
+
     [HttpPut("{id:guid}")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxUploadRequestBytes)]
@@ -245,7 +272,8 @@ public class ItemsController : ControllerBase
                 newStream,
                 form.NewPhoto?.FileName,
                 form.NewPhoto?.Length,
-                form.Seasons
+                form.Seasons,
+                form.GarmentTypeId
             );
 
             var validationResult = await _updateValidator.ValidateAsync(request, cancellationToken);
@@ -353,6 +381,7 @@ public class CreateItemForm
     public List<short>? SecondaryColorIds { get; set; }
     public ClothingStyle Style { get; set; } = ClothingStyle.Casual;
     public ClothingSeason Seasons { get; set; } = ClothingSeason.All;
+    public short? GarmentTypeId { get; set; }
     public string? Notes { get; set; }
     public IFormFile? Photo { get; set; }
 }
@@ -365,6 +394,7 @@ public class UpdateItemForm
     public List<short>? SecondaryColorIds { get; set; }
     public ClothingStyle Style { get; set; } = ClothingStyle.Casual;
     public ClothingSeason Seasons { get; set; } = ClothingSeason.All;
+    public short? GarmentTypeId { get; set; }
     public string? Notes { get; set; }
     public IFormFile? NewPhoto { get; set; }
 }

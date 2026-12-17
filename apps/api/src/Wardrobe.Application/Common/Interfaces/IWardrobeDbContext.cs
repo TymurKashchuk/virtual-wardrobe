@@ -8,6 +8,7 @@ public interface IWardrobeDbContext
     DbSet<User> Users { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<Category> Categories { get; }
+    DbSet<GarmentType> GarmentTypes { get; }
     DbSet<Color> Colors { get; }
     DbSet<Item> Items { get; }
     DbSet<ItemColor> ItemColors { get; }
