@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+import logging
 import os
 import threading
+import time
 
 from fastapi import FastAPI
 
@@ -8,20 +10,25 @@ from app.routers.classification import router as classification_router
 from app.routers.images import router as images_router
 from app.schemas import HealthResponse
 from app.services.classifier import warmup_classifier
-from app.services.cutout import get_rembg_session
+from app.services.cutout import warmup_cutout
 
 APP_VERSION = "0.1.0"
+logger = logging.getLogger("uvicorn.error")
 
 
 def _warmup_models() -> None:
+    started = time.perf_counter()
+    logger.info("AI models warmup started...")
     try:
-        get_rembg_session()
-    except Exception:
-        pass
+        warmup_cutout()
+    except Exception as exc:
+        logger.warning("rembg warmup failed: %s", exc)
     try:
         warmup_classifier()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("OpenCLIP warmup failed: %s", exc)
+    elapsed = time.perf_counter() - started
+    logger.info("AI models warmup finished in %.2fs", elapsed)
 
 
 @asynccontextmanager

@@ -3,7 +3,7 @@ from io import BytesIO
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from app.main import app
+from app.main import _warmup_models, app
 from app.services.classifier import (
     SEASON_AUTUMN,
     SEASON_SPRING,
@@ -165,3 +165,12 @@ def test_classify_endpoint_returns_json_with_mocked_rembg(monkeypatch):
     body = response.json()
     assert body["primary_color_code"] == "red"
     assert body["category_code"] == "top"
+
+
+def test_warmup_models_invokes_cutout_and_classifier(monkeypatch):
+    called: list[str] = []
+    monkeypatch.setattr("app.main.warmup_cutout", lambda: called.append("cutout"))
+    monkeypatch.setattr("app.main.warmup_classifier", lambda: called.append("classifier"))
+
+    _warmup_models()
+    assert called == ["cutout", "classifier"]

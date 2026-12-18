@@ -263,7 +263,11 @@ def _get_clip_bundle():
 
 
 def warmup_classifier() -> None:
-    _get_clip_bundle()
+    bundle = _get_clip_bundle()
+    if bundle is None:
+        return
+    dummy = Image.new("RGBA", (64, 64), (200, 200, 200, 255))
+    _classify_with_clip(dummy)
 
 
 def _classify_with_clip(
