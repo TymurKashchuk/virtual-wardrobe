@@ -125,6 +125,10 @@ def _get_clip_bundle():
         return None
 
 
+def warmup_classifier() -> None:
+    _get_clip_bundle()
+
+
 def _classify_with_clip(cutout: Image.Image) -> tuple[str, float, str, float] | None:
     bundle = _get_clip_bundle()
     if bundle is None:
