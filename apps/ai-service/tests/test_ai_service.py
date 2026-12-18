@@ -3,8 +3,15 @@ from io import BytesIO
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from app.main import app
-from app.services.classifier import classify_garment
+from app.main import _warmup_models, app
+from app.services.classifier import (
+    SEASON_AUTUMN,
+    SEASON_SPRING,
+    SEASON_SUMMER,
+    SEASON_WINTER,
+    classify_garment,
+    resolve_seasons_mask,
+)
 from app.services.colors import extract_palette_colors
 from app.services.cutout import build_garment_texture, crop_to_content
 
@@ -56,6 +63,47 @@ def test_extract_palette_colors_detects_primary_and_secondary():
     assert "red" in secondary
 
 
+def test_extract_palette_colors_keeps_shadowed_red_as_red():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(198, 40, 40, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(154, 20, 20, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "red"
+
+
+def test_extract_palette_colors_keeps_off_white_fabric_as_white():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(220, 218, 214, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(188, 186, 182, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "white"
+
+
+def test_extract_palette_colors_detects_charcoal_as_grey():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(68, 68, 70, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(56, 56, 58, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "grey"
+
+
+def test_extract_palette_colors_detects_cream_fleece_as_beige():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 79], fill=(228, 214, 192, 255))
+    draw.rectangle([0, 80, 99, 99], fill=(20, 20, 20, 255))
+
+    primary, secondary = extract_palette_colors(image)
+    assert primary == "beige"
+    assert "black" in secondary
+
+
 def test_classify_garment_detects_pants_silhouette():
     image = Image.new("RGBA", (120, 200), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
@@ -78,6 +126,30 @@ def test_classify_garment_detects_sneakers_silhouette():
     assert result.garment_type_code == "sneakers"
     assert result.category_code == "shoes"
     assert result.primary_color_code == "white"
+
+
+def test_resolve_seasons_mask_uses_clip_profile_for_summer_dress():
+    mask, conf = resolve_seasons_mask("dress", "summer_only", 0.78)
+    assert mask == SEASON_SUMMER
+    assert conf == 0.78
+
+
+def test_resolve_seasons_mask_uses_clip_profile_for_heavy_winter_jacket():
+    mask, conf = resolve_seasons_mask("jacket", "winter_heavy", 0.75)
+    assert mask == SEASON_WINTER
+    assert conf == 0.75
+
+    autumn_winter_mask, _ = resolve_seasons_mask("jacket", "winter_heavy", 0.55)
+    assert autumn_winter_mask == (SEASON_WINTER | SEASON_AUTUMN)
+
+
+def test_resolve_seasons_mask_falls_back_on_low_confidence_or_fixed_garment():
+    low_conf_mask, low_conf = resolve_seasons_mask("dress", "summer_only", 0.25)
+    assert low_conf_mask == (SEASON_SPRING | SEASON_SUMMER | SEASON_AUTUMN)
+    assert low_conf == 0.65
+
+    shorts_mask, _ = resolve_seasons_mask("shorts", "winter_heavy", 0.90)
+    assert shorts_mask == SEASON_SUMMER
 
 
 def test_cutout_endpoint_rejects_invalid_bytes():
@@ -103,3 +175,12 @@ def test_classify_endpoint_returns_json_with_mocked_rembg(monkeypatch):
     body = response.json()
     assert body["primary_color_code"] == "red"
     assert body["category_code"] == "top"
+
+
+def test_warmup_models_invokes_cutout_and_classifier(monkeypatch):
+    called: list[str] = []
+    monkeypatch.setattr("app.main.warmup_cutout", lambda: called.append("cutout"))
+    monkeypatch.setattr("app.main.warmup_classifier", lambda: called.append("classifier"))
+
+    _warmup_models()
+    assert called == ["cutout", "classifier"]

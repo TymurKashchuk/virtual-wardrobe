@@ -67,6 +67,11 @@ def remove_background(image: Image.Image) -> Image.Image:
     return crop_to_content(rgba)
 
 
+def warmup_cutout() -> None:
+    dummy = Image.new("RGBA", (64, 64), (200, 200, 200, 255))
+    remove_background(dummy)
+
+
 def get_base_fabric_rgb(cutout: Image.Image) -> tuple[int, int, int]:
     pixels = np.asarray(cutout.convert("RGBA"))
     opaque_mask = pixels[:, :, 3] > 200
