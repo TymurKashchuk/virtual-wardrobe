@@ -1,10 +1,12 @@
 import { apiFetch } from './client'
 import type {
+  AnalyzeItemResponse,
   CategoryDto,
   ClearLaundryResponse,
   ClothingSeason,
   ClothingStyle,
   ColorDto,
+  GarmentTypeDto,
   ItemAvailabilityResponse,
   ItemAvailabilityStatus,
   ItemDto,
@@ -17,6 +19,7 @@ import type {
 export interface CreateItemPayload {
   name: string
   categoryId: number
+  garmentTypeId?: number | null
   primaryColorId: number
   secondaryColorIds?: number[]
   style: ClothingStyle
@@ -28,6 +31,7 @@ export interface CreateItemPayload {
 export interface UpdateItemPayload {
   name: string
   categoryId: number
+  garmentTypeId?: number | null
   primaryColorId: number
   secondaryColorIds?: number[]
   style: ClothingStyle
@@ -38,6 +42,10 @@ export interface UpdateItemPayload {
 
 export function getCategories(): Promise<CategoryDto[]> {
   return apiFetch<CategoryDto[]>('/api/v1/categories', { skipAuthRefresh: true })
+}
+
+export function getGarmentTypes(): Promise<GarmentTypeDto[]> {
+  return apiFetch<GarmentTypeDto[]>('/api/v1/garment-types', { skipAuthRefresh: true })
 }
 
 export function getColors(): Promise<ColorDto[]> {
@@ -81,6 +89,9 @@ export function createItem(payload: CreateItemPayload): Promise<ItemDto> {
   const formData = new FormData()
   formData.append('name', payload.name)
   formData.append('categoryId', String(payload.categoryId))
+  if (payload.garmentTypeId != null) {
+    formData.append('garmentTypeId', String(payload.garmentTypeId))
+  }
   formData.append('primaryColorId', String(payload.primaryColorId))
   payload.secondaryColorIds?.forEach((id) =>
     formData.append('secondaryColorIds', String(id)),
@@ -107,6 +118,9 @@ export function updateItem(
   const formData = new FormData()
   formData.append('name', payload.name)
   formData.append('categoryId', String(payload.categoryId))
+  if (payload.garmentTypeId != null) {
+    formData.append('garmentTypeId', String(payload.garmentTypeId))
+  }
   formData.append('primaryColorId', String(payload.primaryColorId))
   payload.secondaryColorIds?.forEach((secId) =>
     formData.append('secondaryColorIds', String(secId)),
@@ -153,6 +167,20 @@ export function updateItemAvailability(
 export function clearLaundry(): Promise<ClearLaundryResponse> {
   return apiFetch<ClearLaundryResponse>('/api/v1/items/laundry/clear', {
     method: 'POST',
+  })
+}
+
+export function analyzeItemPhoto(
+  photo: File,
+  signal?: AbortSignal,
+): Promise<AnalyzeItemResponse> {
+  const formData = new FormData()
+  formData.append('photo', photo)
+
+  return apiFetch<AnalyzeItemResponse>('/api/v1/items/analyze', {
+    method: 'POST',
+    body: formData,
+    signal,
   })
 }
 
