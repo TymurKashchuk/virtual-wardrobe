@@ -48,33 +48,170 @@ GARMENT_CATEGORY_MAP: dict[str, str] = {
     "bag": "accessories",
 }
 
-GARMENT_PROMPTS: list[tuple[str, str]] = [
-    ("jacket", "a studio photo of a jacket, puffer jacket, leather jacket, or windbreaker"),
-    ("coat", "a studio photo of a long coat, trench coat, or overcoat"),
-    ("dress", "a studio photo of a woman's dress, mini dress, or sundress"),
-    ("tshirt", "a studio photo of a short-sleeve t-shirt, tee, or polo shirt"),
-    ("sweater", "a studio photo of a knitted sweater, jumper, or crewneck pullover without a hood"),
-    ("hoodie", "a studio photo of a hoodie sweatshirt with a hood"),
-    ("shirt", "a studio photo of a button-up collared shirt or blouse"),
-    ("pants", "a studio photo of long pants, trousers, chinos, or denim jeans"),
-    ("shorts", "a studio photo of short pants or denim shorts"),
-    ("skirt", "a studio photo of a skirt"),
-    ("sneakers", "a studio photo of athletic sneakers, trainers, or running shoes"),
-    ("shoes", "a studio photo of formal shoes, loafers, boots, or heels"),
-    ("headwear", "a studio photo of a baseball cap, beanie, or hat"),
-    ("eyewear", "a studio photo of sunglasses or eyeglasses"),
-    ("bag", "a studio photo of a handbag, backpack, shoulder bag, or tote bag"),
+GARMENT_PROMPTS: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "jacket",
+        (
+            "a studio photo of a jacket, bomber jacket, denim jacket, or leather jacket",
+            "a studio photo of a puffer jacket, fleece jacket, sherpa jacket, or zip-up windbreaker",
+        ),
+    ),
+    (
+        "coat",
+        (
+            "a studio photo of a long wool coat, trench coat, or winter overcoat",
+            "a studio photo of a long parka or outerwear coat",
+        ),
+    ),
+    (
+        "dress",
+        (
+            "a studio photo of a woman's dress, mini dress, midi dress, or sundress",
+            "a studio photo of an evening gown, cocktail dress, or sleeveless dress",
+        ),
+    ),
+    (
+        "tshirt",
+        (
+            "a studio photo of a short-sleeve t-shirt, tee, or polo shirt",
+            "a studio photo of a sleeveless tank top or casual summer top",
+        ),
+    ),
+    (
+        "sweater",
+        (
+            "a studio photo of a knitted sweater, crewneck pullover, or cardigan without a hood",
+            "a studio photo of a wool jumper or crewneck sweatshirt without a hood",
+        ),
+    ),
+    (
+        "hoodie",
+        (
+            "a studio photo of a hoodie sweatshirt with a hood and drawstring",
+            "a studio photo of a pullover hoodie or zip-up hooded sweatshirt",
+        ),
+    ),
+    (
+        "shirt",
+        (
+            "a studio photo of a button-up collared shirt or dress shirt",
+            "a studio photo of a blouse or long-sleeve flannel shirt",
+        ),
+    ),
+    (
+        "pants",
+        (
+            "a studio photo of long pants, trousers, or chinos",
+            "a studio photo of denim jeans, cargo pants, or sweatpants",
+        ),
+    ),
+    (
+        "shorts",
+        (
+            "a studio photo of denim shorts, casual shorts, or athletic shorts",
+        ),
+    ),
+    (
+        "skirt",
+        (
+            "a studio photo of a mini skirt, midi skirt, or pleated skirt",
+        ),
+    ),
+    (
+        "sneakers",
+        (
+            "a studio photo of athletic sneakers, trainers, or running shoes",
+            "a studio photo of casual leather sneakers or sport shoes",
+        ),
+    ),
+    (
+        "shoes",
+        (
+            "a studio photo of formal dress shoes, loafers, oxfords, or heels",
+            "a studio photo of leather boots, ankle boots, or sandals",
+        ),
+    ),
+    (
+        "headwear",
+        (
+            "a studio photo of a baseball cap, beanie, or winter hat",
+        ),
+    ),
+    (
+        "eyewear",
+        (
+            "a studio photo of sunglasses or eyeglasses",
+        ),
+    ),
+    (
+        "bag",
+        (
+            "a studio photo of a handbag, tote bag, shoulder bag, or crossbody bag",
+            "a studio photo of a backpack or duffle bag",
+        ),
+    ),
 ]
 
-STYLE_PROMPTS: list[tuple[str, str]] = [
-    ("casual", "everyday casual street style clothing"),
-    ("sport", "athletic sportswear gym activewear clothing"),
-    ("business", "formal office business smart classic clothing"),
-    ("evening", "elegant evening party cocktail formal wear"),
+STYLE_PROMPTS: list[tuple[str, tuple[str, ...]]] = [
+    ("casual", ("everyday casual street style clothing",)),
+    ("sport", ("athletic sportswear gym activewear clothing",)),
+    ("business", ("formal office business smart classic clothing",)),
+    ("evening", ("elegant evening party cocktail formal wear",)),
 ]
+
+SEASON_PROMPTS: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "summer_only",
+        (
+            "lightweight hot summer clothing, sleeveless sundress, tank top, or beachwear",
+            "thin breathable summer garment for warm sunny weather",
+        ),
+    ),
+    (
+        "warm_seasons",
+        (
+            "light everyday clothing for spring, summer, and early autumn",
+        ),
+    ),
+    (
+        "cool_seasons",
+        (
+            "warm cool-weather clothing, fleece, knitwear, or mid-season jacket for autumn, winter, and spring",
+        ),
+    ),
+    (
+        "winter_heavy",
+        (
+            "heavy insulated winter puffer jacket, thick down coat, or fur outerwear for freezing cold winter",
+        ),
+    ),
+]
+
+FIXED_SEASON_GARMENTS: set[str] = {"shorts", "eyewear", "bag", "pants", "shirt"}
+SEASON_CLIP_MIN_CONFIDENCE = 0.40
 
 _clip_bundle = None
 _clip_unavailable = False
+
+
+def _encode_prompt_groups(
+    torch,
+    model,
+    tokenizer,
+    groups: list[tuple[str, tuple[str, ...]]],
+):
+    codes: list[str] = []
+    vectors = []
+    with torch.no_grad():
+        for code, prompts in groups:
+            tokens = tokenizer(list(prompts))
+            features = model.encode_text(tokens)
+            features = features / features.norm(dim=-1, keepdim=True)
+            averaged = features.mean(dim=0)
+            averaged = averaged / averaged.norm(dim=-1, keepdim=True)
+            codes.append(code)
+            vectors.append(averaged)
+    return codes, torch.stack(vectors, dim=0)
 
 
 def _get_clip_bundle():
@@ -98,17 +235,15 @@ def _get_clip_bundle():
         model.eval()
         tokenizer = open_clip.get_tokenizer(model_name)
 
-        garment_codes = [code for code, _ in GARMENT_PROMPTS]
-        garment_texts = tokenizer([text for _, text in GARMENT_PROMPTS])
-        style_codes = [code for code, _ in STYLE_PROMPTS]
-        style_texts = tokenizer([text for _, text in STYLE_PROMPTS])
-
-        with torch.no_grad():
-            garment_features = model.encode_text(garment_texts)
-            garment_features = garment_features / garment_features.norm(dim=-1, keepdim=True)
-
-            style_features = model.encode_text(style_texts)
-            style_features = style_features / style_features.norm(dim=-1, keepdim=True)
+        garment_codes, garment_features = _encode_prompt_groups(
+            torch, model, tokenizer, GARMENT_PROMPTS
+        )
+        style_codes, style_features = _encode_prompt_groups(
+            torch, model, tokenizer, STYLE_PROMPTS
+        )
+        season_codes, season_features = _encode_prompt_groups(
+            torch, model, tokenizer, SEASON_PROMPTS
+        )
 
         _clip_bundle = (
             torch,
@@ -118,6 +253,8 @@ def _get_clip_bundle():
             garment_features,
             style_codes,
             style_features,
+            season_codes,
+            season_features,
         )
         return _clip_bundle
     except Exception:
@@ -129,7 +266,9 @@ def warmup_classifier() -> None:
     _get_clip_bundle()
 
 
-def _classify_with_clip(cutout: Image.Image) -> tuple[str, float, str, float] | None:
+def _classify_with_clip(
+    cutout: Image.Image,
+) -> tuple[str, float, str, float, str, float] | None:
     bundle = _get_clip_bundle()
     if bundle is None:
         return None
@@ -142,6 +281,8 @@ def _classify_with_clip(cutout: Image.Image) -> tuple[str, float, str, float] | 
         garment_features,
         style_codes,
         style_features,
+        season_codes,
+        season_features,
     ) = bundle
 
     white_bg = Image.new("RGBA", cutout.size, (255, 255, 255, 255))
@@ -164,7 +305,44 @@ def _classify_with_clip(cutout: Image.Image) -> tuple[str, float, str, float] | 
         style_code = style_codes[style_idx]
         style_conf = float(style_logits[style_idx].item())
 
-    return garment_code, garment_conf, style_code, style_conf
+        season_logits = (100.0 * image_features @ season_features.T).softmax(dim=-1)[0]
+        season_idx = int(torch.argmax(season_logits).item())
+        season_code = season_codes[season_idx]
+        season_conf = float(season_logits[season_idx].item())
+
+    return garment_code, garment_conf, style_code, style_conf, season_code, season_conf
+
+
+def resolve_seasons_mask(
+    garment_type: str,
+    season_profile: str | None,
+    season_conf: float,
+) -> tuple[int, float]:
+    fallback = GARMENT_DEFAULT_SEASONS.get(garment_type, SEASON_ALL)
+    if (
+        season_profile is None
+        or garment_type in FIXED_SEASON_GARMENTS
+        or season_conf < SEASON_CLIP_MIN_CONFIDENCE
+    ):
+        return fallback, 0.65
+
+    if season_profile == "summer_only":
+        if garment_type in ("jacket", "coat", "sweater", "hoodie"):
+            return fallback, 0.65
+        mask = SEASON_SUMMER if season_conf >= 0.65 else (SEASON_SPRING | SEASON_SUMMER)
+        return mask, max(0.65, season_conf)
+
+    if season_profile == "warm_seasons":
+        return SEASON_SPRING | SEASON_SUMMER | SEASON_AUTUMN, max(0.65, season_conf)
+
+    if season_profile == "cool_seasons":
+        return SEASON_WINTER | SEASON_SPRING | SEASON_AUTUMN, max(0.65, season_conf)
+
+    if season_profile == "winter_heavy":
+        mask = SEASON_WINTER if season_conf >= 0.70 else (SEASON_WINTER | SEASON_AUTUMN)
+        return mask, max(0.65, season_conf)
+
+    return fallback, 0.65
 
 
 def compute_lower_center_gap(alpha_mask: np.ndarray) -> float:
@@ -226,13 +404,23 @@ def classify_garment(cutout: Image.Image) -> GarmentClassificationResponse:
 
     clip_result = _classify_with_clip(cutout)
     if clip_result is not None:
-        garment_type, garment_conf, style_code, style_conf = clip_result
+        (
+            garment_type,
+            garment_conf,
+            style_code,
+            style_conf,
+            season_profile,
+            season_conf,
+        ) = clip_result
     else:
         garment_type, garment_conf = classify_silhouette(cutout)
         style_code, style_conf = infer_style(garment_type, primary_color)
+        season_profile, season_conf = None, 0.0
 
     category_code = GARMENT_CATEGORY_MAP.get(garment_type, "top")
-    seasons_mask = GARMENT_DEFAULT_SEASONS.get(garment_type, SEASON_ALL)
+    seasons_mask, seasons_confidence = resolve_seasons_mask(
+        garment_type, season_profile, season_conf
+    )
 
     return GarmentClassificationResponse(
         category_code=category_code,
@@ -244,5 +432,5 @@ def classify_garment(cutout: Image.Image) -> GarmentClassificationResponse:
         category_confidence=garment_conf,
         garment_type_confidence=garment_conf,
         style_confidence=style_conf,
-        seasons_confidence=0.65,
+        seasons_confidence=seasons_confidence,
     )

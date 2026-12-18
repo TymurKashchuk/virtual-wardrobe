@@ -4,7 +4,14 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from app.main import app
-from app.services.classifier import classify_garment
+from app.services.classifier import (
+    SEASON_AUTUMN,
+    SEASON_SPRING,
+    SEASON_SUMMER,
+    SEASON_WINTER,
+    classify_garment,
+    resolve_seasons_mask,
+)
 from app.services.colors import extract_palette_colors
 from app.services.cutout import build_garment_texture, crop_to_content
 
@@ -109,6 +116,30 @@ def test_classify_garment_detects_sneakers_silhouette():
     assert result.garment_type_code == "sneakers"
     assert result.category_code == "shoes"
     assert result.primary_color_code == "white"
+
+
+def test_resolve_seasons_mask_uses_clip_profile_for_summer_dress():
+    mask, conf = resolve_seasons_mask("dress", "summer_only", 0.78)
+    assert mask == SEASON_SUMMER
+    assert conf == 0.78
+
+
+def test_resolve_seasons_mask_uses_clip_profile_for_heavy_winter_jacket():
+    mask, conf = resolve_seasons_mask("jacket", "winter_heavy", 0.75)
+    assert mask == SEASON_WINTER
+    assert conf == 0.75
+
+    autumn_winter_mask, _ = resolve_seasons_mask("jacket", "winter_heavy", 0.55)
+    assert autumn_winter_mask == (SEASON_WINTER | SEASON_AUTUMN)
+
+
+def test_resolve_seasons_mask_falls_back_on_low_confidence_or_fixed_garment():
+    low_conf_mask, low_conf = resolve_seasons_mask("dress", "summer_only", 0.25)
+    assert low_conf_mask == (SEASON_SPRING | SEASON_SUMMER | SEASON_AUTUMN)
+    assert low_conf == 0.65
+
+    shorts_mask, _ = resolve_seasons_mask("shorts", "winter_heavy", 0.90)
+    assert shorts_mask == SEASON_SUMMER
 
 
 def test_cutout_endpoint_rejects_invalid_bytes():
