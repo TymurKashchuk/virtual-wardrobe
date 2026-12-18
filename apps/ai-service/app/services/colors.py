@@ -2,10 +2,10 @@ import numpy as np
 from PIL import Image
 
 PALETTE_ANCHORS: list[tuple[str, tuple[str, ...]]] = [
-    ("black", ("#000000", "#1C1C1C", "#2B2B2B")),
-    ("white", ("#FFFFFF", "#F2F2F0", "#E2E2DE")),
-    ("grey", ("#808080", "#A8A8A8", "#5A5A5A")),
-    ("beige", ("#F5F5DC", "#E6D8C3", "#D2C2A8", "#C8B598")),
+    ("black", ("#000000", "#141414", "#222222")),
+    ("white", ("#FFFFFF", "#EDEDEA", "#D6D6D2", "#B8B8B2")),
+    ("grey", ("#3D3D3D", "#5E5E5E", "#787878", "#888888")),
+    ("beige", ("#F5F5DC", "#E6D8C3", "#D4C3A8", "#C2AE90")),
     ("brown", ("#8B4513", "#6D4C41", "#5D3A1A", "#A0693B")),
     ("red", ("#E53935", "#C62828", "#B01818", "#9A1414")),
     ("burgundy", ("#6B1028", "#580D20", "#7A1C38")),
@@ -118,7 +118,9 @@ def kmeans_lab(
 
 def extract_palette_colors(cutout: Image.Image) -> tuple[str | None, list[str]]:
     rgba = np.asarray(cutout.convert("RGBA"))
-    opaque_rgb = rgba[:, :, :3][rgba[:, :, 3] > 200]
+    opaque_rgb = rgba[:, :, :3][rgba[:, :, 3] > 230]
+    if opaque_rgb.shape[0] == 0:
+        opaque_rgb = rgba[:, :, :3][rgba[:, :, 3] > 128]
 
     if opaque_rgb.shape[0] == 0:
         return None, []

@@ -76,11 +76,21 @@ def test_extract_palette_colors_keeps_shadowed_red_as_red():
 def test_extract_palette_colors_keeps_off_white_fabric_as_white():
     image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rectangle([0, 0, 99, 59], fill=(238, 238, 234, 255))
-    draw.rectangle([0, 60, 99, 99], fill=(224, 224, 220, 255))
+    draw.rectangle([0, 0, 99, 59], fill=(220, 218, 214, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(188, 186, 182, 255))
 
     primary, _ = extract_palette_colors(image)
     assert primary == "white"
+
+
+def test_extract_palette_colors_detects_charcoal_as_grey():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(68, 68, 70, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(56, 56, 58, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "grey"
 
 
 def test_extract_palette_colors_detects_cream_fleece_as_beige():
