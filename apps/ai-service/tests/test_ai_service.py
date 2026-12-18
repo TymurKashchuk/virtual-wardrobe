@@ -56,6 +56,37 @@ def test_extract_palette_colors_detects_primary_and_secondary():
     assert "red" in secondary
 
 
+def test_extract_palette_colors_keeps_shadowed_red_as_red():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(198, 40, 40, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(154, 20, 20, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "red"
+
+
+def test_extract_palette_colors_keeps_off_white_fabric_as_white():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 59], fill=(238, 238, 234, 255))
+    draw.rectangle([0, 60, 99, 99], fill=(224, 224, 220, 255))
+
+    primary, _ = extract_palette_colors(image)
+    assert primary == "white"
+
+
+def test_extract_palette_colors_detects_cream_fleece_as_beige():
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([0, 0, 99, 79], fill=(228, 214, 192, 255))
+    draw.rectangle([0, 80, 99, 99], fill=(20, 20, 20, 255))
+
+    primary, secondary = extract_palette_colors(image)
+    assert primary == "beige"
+    assert "black" in secondary
+
+
 def test_classify_garment_detects_pants_silhouette():
     image = Image.new("RGBA", (120, 200), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)

@@ -1,25 +1,27 @@
 import numpy as np
 from PIL import Image
 
-PALETTE_HEX: list[tuple[str, str]] = [
-    ("black", "#000000"),
-    ("white", "#FFFFFF"),
-    ("grey", "#808080"),
-    ("beige", "#F5F5DC"),
-    ("brown", "#8B4513"),
-    ("red", "#E53935"),
-    ("burgundy", "#800020"),
-    ("pink", "#FF69B4"),
-    ("orange", "#FF9800"),
-    ("yellow", "#FDD835"),
-    ("green", "#4CAF50"),
-    ("cyan", "#00BCD4"),
-    ("blue", "#1E88E5"),
-    ("purple", "#8E24AA"),
+PALETTE_ANCHORS: list[tuple[str, tuple[str, ...]]] = [
+    ("black", ("#000000", "#1C1C1C", "#2B2B2B")),
+    ("white", ("#FFFFFF", "#F2F2F0", "#E2E2DE")),
+    ("grey", ("#808080", "#A8A8A8", "#5A5A5A")),
+    ("beige", ("#F5F5DC", "#E6D8C3", "#D2C2A8", "#C8B598")),
+    ("brown", ("#8B4513", "#6D4C41", "#5D3A1A", "#A0693B")),
+    ("red", ("#E53935", "#C62828", "#B01818", "#9A1414")),
+    ("burgundy", ("#6B1028", "#580D20", "#7A1C38")),
+    ("pink", ("#FF69B4", "#F48FB1", "#E91E63", "#D46A84")),
+    ("orange", ("#FF9800", "#EF6C00", "#E65100", "#FF7043")),
+    ("yellow", ("#FDD835", "#FBC02D", "#E5B82E", "#FFF176")),
+    ("green", ("#4CAF50", "#2E7D32", "#556B2F", "#388E3C")),
+    ("cyan", ("#00BCD4", "#4DD0E1", "#26A69A", "#80DEEA")),
+    ("blue", ("#1E88E5", "#1565C0", "#1B365D", "#3B5998")),
+    ("purple", ("#8E24AA", "#6A1B9A", "#4A148C", "#9575CD")),
 ]
 
-MIN_CLUSTER_SHARE = 0.10
+MIN_CLUSTER_SHARE = 0.12
 MAX_SAMPLE_PIXELS = 4000
+CHROMATIC_THRESHOLD = 18.0
+CHROMATIC_LIGHTNESS_WEIGHT = 0.65
 
 
 def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
@@ -66,15 +68,24 @@ def rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     return np.stack([l_val, a_val, b_val], axis=-1)
 
 
-PALETTE_CODES: list[str] = [code for code, _ in PALETTE_HEX]
-PALETTE_LAB: np.ndarray = rgb_to_lab(
-    np.array([hex_to_rgb(hex_val) for _, hex_val in PALETTE_HEX], dtype=np.float64)
+ANCHOR_CODES: list[str] = [
+    code for code, hex_list in PALETTE_ANCHORS for _ in hex_list
+]
+ANCHOR_LAB: np.ndarray = rgb_to_lab(
+    np.array(
+        [hex_to_rgb(hex_val) for _, hex_list in PALETTE_ANCHORS for hex_val in hex_list],
+        dtype=np.float64,
+    )
 )
 
 
 def nearest_palette_code(lab_point: np.ndarray) -> str:
-    distances = np.linalg.norm(PALETTE_LAB - lab_point, axis=1)
-    return PALETTE_CODES[int(np.argmin(distances))]
+    chroma = float(np.hypot(lab_point[1], lab_point[2]))
+    diff = ANCHOR_LAB - lab_point
+    if chroma > CHROMATIC_THRESHOLD:
+        diff[:, 0] *= CHROMATIC_LIGHTNESS_WEIGHT
+    distances = np.linalg.norm(diff, axis=1)
+    return ANCHOR_CODES[int(np.argmin(distances))]
 
 
 def kmeans_lab(
@@ -117,21 +128,30 @@ def extract_palette_colors(cutout: Image.Image) -> tuple[str | None, list[str]]:
         opaque_rgb = opaque_rgb[::step]
 
     lab_pixels = rgb_to_lab(opaque_rgb)
-    centroids, counts = kmeans_lab(lab_pixels, k=4)
+    centroids, counts = kmeans_lab(lab_pixels, k=5)
     total = int(counts.sum())
     if total == 0:
         return None, []
 
-    order = np.argsort(counts)[::-1]
-    selected_codes: list[str] = []
-
-    for idx in order:
-        share = counts[idx] / total
-        if len(selected_codes) > 0 and share < MIN_CLUSTER_SHARE:
+    code_shares: dict[str, float] = {}
+    for idx in range(len(centroids)):
+        share = float(counts[idx]) / total
+        if share <= 0.0:
             continue
         code = nearest_palette_code(centroids[idx])
-        if code not in selected_codes:
-            selected_codes.append(code)
+        code_shares[code] = code_shares.get(code, 0.0) + share
+
+    ranked_codes = sorted(
+        code_shares.items(),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+    selected_codes: list[str] = []
+    for code, share in ranked_codes:
+        if len(selected_codes) > 0 and share < MIN_CLUSTER_SHARE:
+            continue
+        selected_codes.append(code)
         if len(selected_codes) == 3:
             break
 
