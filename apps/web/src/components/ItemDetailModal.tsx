@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   Archive,
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
 } from '../api/types'
 import {
   useDeleteItem,
+  useGarmentTypes,
   useItemOutfits,
   useUpdateItem,
   useUpdateItemAvailability,
@@ -55,6 +56,7 @@ export function ItemDetailModal({
   const deleteItemMutation = useDeleteItem()
   const updateItemMutation = useUpdateItem()
   const updateAvailabilityMutation = useUpdateItemAvailability()
+  const { data: garmentTypes = [] } = useGarmentTypes()
 
   const [isEditing, setIsEditing] = useState(false)
   const { data: itemOutfits, isLoading: isOutfitsLoading } = useItemOutfits(
@@ -72,6 +74,9 @@ export function ItemDetailModal({
 
   const [name, setName] = useState(item.name)
   const [categoryId, setCategoryId] = useState<number>(item.categoryId)
+  const [garmentTypeId, setGarmentTypeId] = useState<number | null>(
+    item.garmentTypeId ?? null,
+  )
   const [primaryColorId, setPrimaryColorId] = useState<number>(initialPrimaryColorId)
   const [secondaryColorIds, setSecondaryColorIds] = useState<number[]>(
     initialSecondaryColorIds,
@@ -84,6 +89,11 @@ export function ItemDetailModal({
   const [newPhoto, setNewPhoto] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
 
+  const categoryGarmentTypes = useMemo(
+    () => garmentTypes.filter((g) => g.categoryId === categoryId),
+    [garmentTypes, categoryId],
+  )
+
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -95,6 +105,7 @@ export function ItemDetailModal({
   const resetEditForm = () => {
     setName(item.name)
     setCategoryId(item.categoryId)
+    setGarmentTypeId(item.garmentTypeId ?? null)
     setPrimaryColorId(initialPrimaryColorId)
     setSecondaryColorIds(initialSecondaryColorIds)
     setStyle(item.style)
@@ -177,6 +188,7 @@ export function ItemDetailModal({
         payload: {
           name: name.trim(),
           categoryId,
+          garmentTypeId,
           primaryColorId,
           secondaryColorIds,
           style,
@@ -272,7 +284,9 @@ export function ItemDetailModal({
                   {item.name}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {item.categoryNameUk} · {CLOTHING_STYLE_LABELS[item.style]} ·{' '}
+                  {item.categoryNameUk}
+                  {item.garmentTypeNameUk ? ` · ${item.garmentTypeNameUk}` : ''} ·{' '}
+                  {CLOTHING_STYLE_LABELS[item.style]} ·{' '}
                   {formatSeasonsLabel(item.seasons)}
                 </p>
               </div>
@@ -496,7 +510,10 @@ export function ItemDetailModal({
                   <select
                     id="edit-category"
                     value={categoryId}
-                    onChange={(e) => setCategoryId(Number(e.target.value))}
+                    onChange={(e) => {
+                      setCategoryId(Number(e.target.value))
+                      setGarmentTypeId(null)
+                    }}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                   >
                     {categories.map((cat) => (
@@ -525,6 +542,34 @@ export function ItemDetailModal({
                   </select>
                 </div>
               </div>
+
+              {categoryGarmentTypes.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="edit-garment-type"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Фасон
+                  </label>
+                  <select
+                    id="edit-garment-type"
+                    value={garmentTypeId ?? ''}
+                    onChange={(e) =>
+                      setGarmentTypeId(
+                        e.target.value === '' ? null : Number(e.target.value),
+                      )
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  >
+                    <option value="">Не обрано</option>
+                    {categoryGarmentTypes.map((gt) => (
+                      <option key={gt.id} value={gt.id}>
+                        {gt.nameUk}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <SeasonPicker value={seasons} onChange={setSeasons} />
 
