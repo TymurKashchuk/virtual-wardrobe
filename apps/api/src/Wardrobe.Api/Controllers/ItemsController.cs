@@ -2,6 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wardrobe.Application.Common.Interfaces;
 using Wardrobe.Application.Items.Models;
 using Wardrobe.Application.Outfits.Models;
@@ -17,6 +18,7 @@ public class ItemsController : ControllerBase
     private const long MaxUploadRequestBytes = 11 * 1024 * 1024; // 10 MB photo + multipart form overhead
 
     private readonly IItemService _itemService;
+    private readonly IItemAutoFillService _itemAutoFillService;
     private readonly IOutfitService _outfitService;
     private readonly IFileStorageService _fileStorage;
     private readonly ICurrentUserService _currentUserService;
@@ -26,6 +28,7 @@ public class ItemsController : ControllerBase
 
     public ItemsController(
         IItemService itemService,
+        IItemAutoFillService itemAutoFillService,
         IOutfitService outfitService,
         IFileStorageService fileStorage,
         ICurrentUserService currentUserService,
@@ -34,6 +37,7 @@ public class ItemsController : ControllerBase
         IValidator<UpdateItemAvailabilityRequest> availabilityValidator)
     {
         _itemService = itemService;
+        _itemAutoFillService = itemAutoFillService;
         _outfitService = outfitService;
         _fileStorage = fileStorage;
         _currentUserService = currentUserService;
@@ -87,6 +91,60 @@ public class ItemsController : ControllerBase
         {
             var result = await _itemService.CreateItemAsync(userId.Value, request, cancellationToken);
             return CreatedAtAction(nameof(GetItemById), new { id = result.Id }, result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("analyze")]
+    [EnableRateLimiting("items-analyze")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxUploadRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadRequestBytes)]
+    [ProducesResponseType(typeof(AnalyzeItemResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> AnalyzeItemPhoto(
+        [FromForm] AnalyzeItemPhotoForm form,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        if (form.Photo == null || form.Photo.Length == 0)
+        {
+            return BadRequest(new { message = "Photo file is required." });
+        }
+
+        await using var stream = form.Photo.OpenReadStream();
+
+        try
+        {
+            var result = await _itemAutoFillService.AnalyzeItemPhotoAsync(
+                stream,
+                form.Photo.FileName,
+                form.Photo.Length,
+                cancellationToken);
+
+            if (result == null)
+            {
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new
+                    {
+                        error = "ai_unavailable",
+                        message = "AI-сервіс аналізу тимчасово недоступний. Ви можете заповнити поля вручну."
+                    });
+            }
+
+            return Ok(result);
         }
         catch (InvalidOperationException ex)
         {
@@ -397,4 +455,9 @@ public class UpdateItemForm
     public short? GarmentTypeId { get; set; }
     public string? Notes { get; set; }
     public IFormFile? NewPhoto { get; set; }
+}
+
+public class AnalyzeItemPhotoForm
+{
+    public IFormFile? Photo { get; set; }
 }

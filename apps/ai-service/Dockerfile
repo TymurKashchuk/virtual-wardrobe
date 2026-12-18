@@ -4,7 +4,8 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    U2NET_HOME=/cache/u2net
+    U2NET_HOME=/cache/u2net \
+    HF_HOME=/cache/huggingface
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
@@ -12,7 +13,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+       torch==2.5.1+cpu \
+       torchvision==0.20.1+cpu \
+       open-clip-torch==2.29.0
 
 COPY app ./app
 

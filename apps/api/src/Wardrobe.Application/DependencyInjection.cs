@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<IItemAutoFillService, ItemAutoFillService>();
         services.AddScoped<IOutfitService, OutfitService>();
         services.AddScoped<IOutfitShareService, OutfitShareService>();
         services.AddScoped<IProfileService, ProfileService>();

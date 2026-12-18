@@ -52,6 +52,15 @@ export interface CategoryDto {
   sortOrder: number
 }
 
+export interface GarmentTypeDto {
+  id: number
+  categoryId: number
+  code: string
+  nameUk: string
+  meshKey: string
+  sortOrder: number
+}
+
 export interface ColorDto {
   id: number
   code: string
@@ -96,6 +105,28 @@ export interface ItemDto {
   colors: ItemColorDto[]
   createdAt: string
   updatedAt: string
+  garmentTypeId?: number | null
+  garmentTypeCode?: string | null
+  garmentTypeNameUk?: string | null
+  hasCutout?: boolean
+}
+
+export interface AnalyzeItemConfidenceDto {
+  category: number
+  garmentType: number
+  style: number
+  seasons: number
+}
+
+export interface AnalyzeItemResponse {
+  suggestedName: string | null
+  categoryId: number | null
+  garmentTypeId: number | null
+  primaryColorId: number | null
+  secondaryColorIds: number[]
+  style: ClothingStyle | null
+  seasons: ClothingSeason | null
+  confidence: AnalyzeItemConfidenceDto
 }
 
 export interface PagedResult<T> {

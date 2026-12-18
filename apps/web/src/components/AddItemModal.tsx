@@ -1,6 +1,7 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ImagePlus, Loader2, RefreshCw, Sparkles, X } from 'lucide-react'
 import { ApiError } from '../api/client'
+import { analyzeItemPhoto } from '../api/items'
 import {
   CLOTHING_STYLE_LABELS,
   ClothingSeason,
@@ -8,11 +9,29 @@ import {
   type CategoryDto,
   type ColorDto,
 } from '../api/types'
-import { useCreateItem } from '../hooks/useWardrobeQueries'
+import { useCreateItem, useGarmentTypes } from '../hooks/useWardrobeQueries'
 import { SeasonPicker } from './SeasonPicker'
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+type AutoFillField =
+  | 'name'
+  | 'categoryId'
+  | 'garmentTypeId'
+  | 'primaryColorId'
+  | 'secondaryColorIds'
+  | 'style'
+  | 'seasons'
+
+function AutoBadge() {
+  return (
+    <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+      <Sparkles className="h-2.5 w-2.5" />
+      Авто
+    </span>
+  )
+}
 
 interface AddItemModalProps {
   categories: CategoryDto[]
@@ -22,9 +41,11 @@ interface AddItemModalProps {
 
 export function AddItemModal({ categories, colors, onClose }: AddItemModalProps) {
   const createItemMutation = useCreateItem()
+  const { data: garmentTypes = [] } = useGarmentTypes()
 
   const [name, setName] = useState('')
   const [categoryId, setCategoryId] = useState<number>(categories[0]?.id ?? 0)
+  const [garmentTypeId, setGarmentTypeId] = useState<number | null>(null)
   const [primaryColorId, setPrimaryColorId] = useState<number>(colors[0]?.id ?? 0)
   const [secondaryColorIds, setSecondaryColorIds] = useState<number[]>([])
   const [style, setStyle] = useState<ClothingStyle>(ClothingStyle.Casual)
@@ -34,6 +55,20 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
 
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null)
+  const [autoFilledFields, setAutoFilledFields] = useState<Set<AutoFillField>>(
+    () => new Set(),
+  )
+
+  const touchedFieldsRef = useRef<Set<AutoFillField>>(new Set())
+  const analyzeAbortRef = useRef<AbortController | null>(null)
+
+  const categoryGarmentTypes = useMemo(
+    () => garmentTypes.filter((g) => g.categoryId === categoryId),
+    [garmentTypes, categoryId],
+  )
+
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -41,6 +76,101 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
       }
     }
   }, [previewUrl])
+
+  useEffect(() => {
+    return () => {
+      analyzeAbortRef.current?.abort()
+    }
+  }, [])
+
+  const markTouched = (field: AutoFillField) => {
+    touchedFieldsRef.current.add(field)
+    setAutoFilledFields((prev) => {
+      if (!prev.has(field)) {
+        return prev
+      }
+      const next = new Set(prev)
+      next.delete(field)
+      return next
+    })
+  }
+
+  const runPhotoAnalysis = async (file: File) => {
+    analyzeAbortRef.current?.abort()
+    const controller = new AbortController()
+    analyzeAbortRef.current = controller
+
+    setIsAnalyzing(true)
+    setAnalyzeError(null)
+
+    try {
+      const result = await analyzeItemPhoto(file, controller.signal)
+      if (controller.signal.aborted) {
+        return
+      }
+
+      const applied = new Set<AutoFillField>()
+      const touched = touchedFieldsRef.current
+
+      if (result.suggestedName && !touched.has('name')) {
+        setName(result.suggestedName)
+        applied.add('name')
+      }
+
+      if (result.categoryId && !touched.has('categoryId')) {
+        setCategoryId(result.categoryId)
+        applied.add('categoryId')
+
+        if (result.garmentTypeId && !touched.has('garmentTypeId')) {
+          setGarmentTypeId(result.garmentTypeId)
+          applied.add('garmentTypeId')
+        }
+      } else if (
+        result.garmentTypeId &&
+        !touched.has('garmentTypeId') &&
+        result.categoryId === categoryId
+      ) {
+        setGarmentTypeId(result.garmentTypeId)
+        applied.add('garmentTypeId')
+      }
+
+      if (result.primaryColorId && !touched.has('primaryColorId')) {
+        setPrimaryColorId(result.primaryColorId)
+        applied.add('primaryColorId')
+        if (!touched.has('secondaryColorIds')) {
+          setSecondaryColorIds(result.secondaryColorIds.slice(0, 2))
+          if (result.secondaryColorIds.length > 0) {
+            applied.add('secondaryColorIds')
+          }
+        }
+      }
+
+      if (result.style && !touched.has('style')) {
+        setStyle(result.style)
+        applied.add('style')
+      }
+
+      if (result.seasons && !touched.has('seasons')) {
+        setSeasons(result.seasons)
+        applied.add('seasons')
+      }
+
+      setAutoFilledFields(applied)
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return
+      }
+      setAnalyzeError(
+        err instanceof ApiError
+          ? err.message
+          : 'Не вдалося автоматично розпізнати фото. Ви можете заповнити поля вручну.',
+      )
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsAnalyzing(false)
+      }
+    }
+  }
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -61,9 +191,11 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
     setValidationError(null)
     setPhoto(file)
     setPreviewUrl(URL.createObjectURL(file))
+    void runPhotoAnalysis(file)
   }
 
   const handlePrimaryColorSelect = (id: number) => {
+    markTouched('primaryColorId')
     setPrimaryColorId(id)
     setSecondaryColorIds((prev) => prev.filter((c) => c !== id))
   }
@@ -72,6 +204,7 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
     if (id === primaryColorId) {
       return
     }
+    markTouched('secondaryColorIds')
     setSecondaryColorIds((prev) => {
       if (prev.includes(id)) {
         return prev.filter((c) => c !== id)
@@ -100,6 +233,7 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
       await createItemMutation.mutateAsync({
         name: name.trim(),
         categoryId,
+        garmentTypeId,
         primaryColorId,
         secondaryColorIds,
         style,
@@ -163,12 +297,33 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
                 className="sr-only"
               />
             </label>
+
+            {isAnalyzing && (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Аналізуємо фото для автозаповнення...</span>
+              </div>
+            )}
+
+            {!isAnalyzing && analyzeError && photo && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <span>{analyzeError}</span>
+                <button
+                  type="button"
+                  onClick={() => void runPhotoAnalysis(photo)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Повторити
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Name */}
           <div>
             <label htmlFor="item-name" className="block text-xs font-medium text-slate-700">
               Назва *
+              {autoFilledFields.has('name') && <AutoBadge />}
             </label>
             <input
               id="item-name"
@@ -177,22 +332,30 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
               minLength={1}
               maxLength={100}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                markTouched('name')
+                setName(e.target.value)
+              }}
               placeholder="Наприклад, Біла базова футболка"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
             />
           </div>
 
-          {/* Category + Style */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="item-category" className="block text-xs font-medium text-slate-700">
                 Категорія *
+                {autoFilledFields.has('categoryId') && <AutoBadge />}
               </label>
               <select
                 id="item-category"
                 value={categoryId}
-                onChange={(e) => setCategoryId(Number(e.target.value))}
+                onChange={(e) => {
+                  markTouched('categoryId')
+                  markTouched('garmentTypeId')
+                  setCategoryId(Number(e.target.value))
+                  setGarmentTypeId(null)
+                }}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
               >
                 {categories.map((cat) => (
@@ -206,11 +369,15 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
             <div>
               <label htmlFor="item-style" className="block text-xs font-medium text-slate-700">
                 Стиль *
+                {autoFilledFields.has('style') && <AutoBadge />}
               </label>
               <select
                 id="item-style"
                 value={style}
-                onChange={(e) => setStyle(Number(e.target.value) as ClothingStyle)}
+                onChange={(e) => {
+                  markTouched('style')
+                  setStyle(Number(e.target.value) as ClothingStyle)
+                }}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
               >
                 {Object.entries(CLOTHING_STYLE_LABELS).map(([val, label]) => (
@@ -222,12 +389,55 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
             </div>
           </div>
 
-          <SeasonPicker value={seasons} onChange={setSeasons} />
+          {categoryGarmentTypes.length > 0 && (
+            <div>
+              <label
+                htmlFor="item-garment-type"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Фасон (необов&apos;язково)
+                {autoFilledFields.has('garmentTypeId') && <AutoBadge />}
+              </label>
+              <select
+                id="item-garment-type"
+                value={garmentTypeId ?? ''}
+                onChange={(e) => {
+                  markTouched('garmentTypeId')
+                  setGarmentTypeId(
+                    e.target.value === '' ? null : Number(e.target.value),
+                  )
+                }}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              >
+                <option value="">Визначити автоматично</option>
+                {categoryGarmentTypes.map((gt) => (
+                  <option key={gt.id} value={gt.id}>
+                    {gt.nameUk}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-          {/* Primary color */}
+          <div>
+            {autoFilledFields.has('seasons') && (
+              <div className="mb-1 flex items-center justify-end">
+                <AutoBadge />
+              </div>
+            )}
+            <SeasonPicker
+              value={seasons}
+              onChange={(next) => {
+                markTouched('seasons')
+                setSeasons(next)
+              }}
+            />
+          </div>
+
           <div>
             <span className="block text-xs font-medium text-slate-700">
               Основний колір *
+              {autoFilledFields.has('primaryColorId') && <AutoBadge />}
             </span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {colors.map((color) => {
@@ -254,10 +464,10 @@ export function AddItemModal({ categories, colors, onClose }: AddItemModalProps)
             </div>
           </div>
 
-          {/* Secondary colors */}
           <div>
             <span className="block text-xs font-medium text-slate-700">
               Додаткові кольори (до 2)
+              {autoFilledFields.has('secondaryColorIds') && <AutoBadge />}
             </span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {colors

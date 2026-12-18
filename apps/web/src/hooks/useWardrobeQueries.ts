@@ -11,6 +11,7 @@ import {
   deleteItem,
   getCategories,
   getColors,
+  getGarmentTypes,
   getItemOutfits,
   getItems,
   getWardrobeSummary,
@@ -33,6 +34,14 @@ export function useCategories() {
   return useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
+    staleTime: DICTIONARY_STALE_TIME_MS,
+  })
+}
+
+export function useGarmentTypes() {
+  return useQuery({
+    queryKey: ['garment-types'],
+    queryFn: getGarmentTypes,
     staleTime: DICTIONARY_STALE_TIME_MS,
   })
 }
