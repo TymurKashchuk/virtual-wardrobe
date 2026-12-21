@@ -21,4 +21,5 @@ public class User
     public ICollection<Item> Items { get; set; } = new List<Item>();
     public ICollection<Outfit> Outfits { get; set; } = new List<Outfit>();
     public ICollection<OutfitShareLink> OutfitShareLinks { get; set; } = new List<OutfitShareLink>();
+    public ICollection<Mannequin> Mannequins { get; set; } = new List<Mannequin>();
 }

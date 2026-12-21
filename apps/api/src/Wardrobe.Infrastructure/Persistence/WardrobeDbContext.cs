@@ -26,6 +26,7 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
     public DbSet<Outfit> Outfits => Set<Outfit>();
     public DbSet<OutfitItem> OutfitItems => Set<OutfitItem>();
     public DbSet<OutfitShareLink> OutfitShareLinks => Set<OutfitShareLink>();
+    public DbSet<Mannequin> Mannequins => Set<Mannequin>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,6 +58,11 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
             _currentUserService == null ||
             !_currentUserService.IsAuthenticated ||
             sl.UserId == _currentUserService.UserId);
+
+        modelBuilder.Entity<Mannequin>().HasQueryFilter(m =>
+            _currentUserService == null ||
+            !_currentUserService.IsAuthenticated ||
+            m.UserId == _currentUserService.UserId);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -74,6 +80,10 @@ public class WardrobeDbContext : DbContext, IWardrobeDbContext
                 else if (entry.Entity is Outfit outfit)
                 {
                     outfit.UpdatedAt = now;
+                }
+                else if (entry.Entity is Mannequin mannequin)
+                {
+                    mannequin.UpdatedAt = now;
                 }
                 else if (entry.Entity is User user)
                 {
