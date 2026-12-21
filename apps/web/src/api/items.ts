@@ -191,3 +191,11 @@ export function getItemThumbPath(id: string): string {
 export function getItemPhotoPath(id: string): string {
   return `/api/v1/items/${id}/photo`
 }
+
+export function getItemCutoutPath(id: string): string {
+  return `/api/v1/items/${id}/cutout`
+}
+
+export function getItemTexturePath(id: string): string {
+  return `/api/v1/items/${id}/texture`
+}

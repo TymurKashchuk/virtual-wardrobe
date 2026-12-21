@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Layers, LogOut, Shirt, Sparkles, Star, User } from 'lucide-react'
+import { Box, Layers, LogOut, Shirt, Sparkles, Star, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 
@@ -39,6 +39,12 @@ export function AppHeader({ actions }: AppHeaderProps) {
       to: '/recommendations',
       icon: Sparkles,
       active: location.pathname === '/recommendations',
+    },
+    {
+      label: 'Примірочна',
+      to: '/fitting-room',
+      icon: Box,
+      active: location.pathname === '/fitting-room',
     },
   ]
 
