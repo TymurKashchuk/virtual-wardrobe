@@ -297,6 +297,32 @@ public class ItemsController : ControllerBase
         return File(stream, "image/webp");
     }
 
+    [HttpGet("{id:guid}/texture")]
+    public async Task<IActionResult> GetItemTexture(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var textureKey = await _itemService.GetItemTextureKeyAsync(userId.Value, id, cancellationToken);
+        if (string.IsNullOrWhiteSpace(textureKey))
+        {
+            return NotFound();
+        }
+
+        var stream = await _fileStorage.GetFileAsync(textureKey, cancellationToken);
+        if (stream == null)
+        {
+            return NotFound();
+        }
+
+        return File(stream, "image/webp");
+    }
+
     [HttpPut("{id:guid}")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxUploadRequestBytes)]

@@ -283,6 +283,18 @@ public class ItemService : IItemService
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<string?> GetItemTextureKeyAsync(
+        Guid userId,
+        Guid itemId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Items
+            .AsNoTracking()
+            .Where(i => i.Id == itemId && i.UserId == userId)
+            .Select(i => i.TextureKey ?? i.PhotoCutoutKey ?? i.PhotoKey)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<ItemDto> UpdateItemAsync(
         Guid userId, 
         Guid itemId, 
