@@ -541,6 +541,65 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.ToTable("item_colors", (string)null);
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.Mannequin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Appearance")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("BodyType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<float>("Height")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Hips")
+                        .HasColumnType("real");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<float>("Shoulders")
+                        .HasColumnType("real");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<float>("Waist")
+                        .HasColumnType("real");
+
+                    b.Property<float>("Weight")
+                        .HasColumnType("real");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "IsDefault");
+
+                    b.ToTable("mannequins", (string)null);
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.Outfit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -787,6 +846,17 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("Wardrobe.Domain.Entities.Mannequin", b =>
+                {
+                    b.HasOne("Wardrobe.Domain.Entities.User", "User")
+                        .WithMany("Mannequins")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Wardrobe.Domain.Entities.Outfit", b =>
                 {
                     b.HasOne("Wardrobe.Domain.Entities.User", "User")
@@ -879,6 +949,8 @@ namespace Wardrobe.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Wardrobe.Domain.Entities.User", b =>
                 {
                     b.Navigation("Items");
+
+                    b.Navigation("Mannequins");
 
                     b.Navigation("OutfitShareLinks");
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Archive, Copy, Download, Layers, Pencil, Share2, Sparkles, Star, Trash2, WashingMachine, X } from 'lucide-react'
+import { Archive, Box, Copy, Download, Layers, Pencil, Share2, Sparkles, Star, Trash2, WashingMachine, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItemThumbPath } from '../api/items'
@@ -346,6 +346,15 @@ export function OutfitDetailModal({
                       >
                         <Layers className="h-3.5 w-3.5" />
                         У конструктор
+                      </Link>
+
+                      <Link
+                        to={`/fitting-room?outfitId=${outfit.id}`}
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900 bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                      >
+                        <Box className="h-3.5 w-3.5" />
+                        Приміряти в 3D
                       </Link>
 
                       <button

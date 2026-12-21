@@ -29,6 +29,90 @@ export const ITEM_AVAILABILITY_LABELS: Record<ItemAvailabilityStatus, string> = 
   [ItemAvailabilityStatus.Archived]: 'Архів',
 }
 
+export const MannequinBodyType = {
+  Male: 1,
+  Female: 2,
+} as const
+
+export type MannequinBodyType =
+  (typeof MannequinBodyType)[keyof typeof MannequinBodyType]
+
+export const MANNEQUIN_BODY_TYPE_LABELS: Record<MannequinBodyType, string> = {
+  [MannequinBodyType.Male]: 'Чоловіча',
+  [MannequinBodyType.Female]: 'Жіноча',
+}
+
+export const MannequinAppearance = {
+  Light: 1,
+  Dark: 2,
+} as const
+
+export type MannequinAppearance =
+  (typeof MannequinAppearance)[keyof typeof MannequinAppearance]
+
+export const MANNEQUIN_APPEARANCE_LABELS: Record<MannequinAppearance, string> = {
+  [MannequinAppearance.Light]: 'Білий',
+  [MannequinAppearance.Dark]: 'Чорний',
+}
+
+export interface MannequinDto {
+  id: string
+  name: string
+  bodyType: MannequinBodyType
+  appearance: MannequinAppearance
+  height: number
+  weight: number
+  shoulders: number
+  waist: number
+  hips: number
+  isDefault: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MannequinListResponse {
+  items: MannequinDto[]
+  maxPerUser: number
+}
+
+export interface CreateMannequinPayload {
+  name: string
+  bodyType: MannequinBodyType
+  appearance: MannequinAppearance
+  height: number
+  weight: number
+  shoulders: number
+  waist: number
+  hips: number
+  setAsDefault?: boolean
+}
+
+export interface UpdateMannequinPayload {
+  name: string
+  bodyType: MannequinBodyType
+  appearance: MannequinAppearance
+  height: number
+  weight: number
+  shoulders: number
+  waist: number
+  hips: number
+}
+
+export interface VirtualTryOnPayload {
+  mannequinId: string
+  outfitId?: string
+  itemIds?: string[]
+}
+
+export interface VirtualTryOnResponse {
+  status: string
+  provider: string
+  message: string
+  imageDataUrl: string | null
+  mannequinId: string
+  itemIds: string[]
+}
+
 export interface AuthResponse {
   accessToken: string
   refreshToken: string

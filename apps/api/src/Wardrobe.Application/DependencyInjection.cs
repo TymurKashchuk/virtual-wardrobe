@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wardrobe.Application.Auth.Services;
 using Wardrobe.Application.Common.Interfaces;
 using Wardrobe.Application.Items.Services;
+using Wardrobe.Application.Mannequins.Services;
 using Wardrobe.Application.Outfits.Services;
 using Wardrobe.Application.Profile.Services;
 using Wardrobe.Application.Recommendations.Services;
@@ -17,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IItemService, ItemService>();
         services.AddScoped<IItemAutoFillService, ItemAutoFillService>();
+        services.AddScoped<IMannequinService, MannequinService>();
+        services.AddScoped<IVirtualTryOnService, StubVirtualTryOnService>();
         services.AddScoped<IOutfitService, OutfitService>();
         services.AddScoped<IOutfitShareService, OutfitShareService>();
         services.AddScoped<IProfileService, ProfileService>();

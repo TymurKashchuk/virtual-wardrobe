@@ -15,6 +15,7 @@ public interface IWardrobeDbContext
     DbSet<Outfit> Outfits { get; }
     DbSet<OutfitItem> OutfitItems { get; }
     DbSet<OutfitShareLink> OutfitShareLinks { get; }
+    DbSet<Mannequin> Mannequins { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
