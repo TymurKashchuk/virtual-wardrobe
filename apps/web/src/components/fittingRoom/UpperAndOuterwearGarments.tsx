@@ -23,12 +23,12 @@ function buildSleeveGeometry(
   shortSleeve: boolean,
   offset: number,
 ): THREE.BufferGeometry {
-  const bottomY = shortSleeve ? 1.18 : 0.81
+  const bottomY = shortSleeve ? -0.22 : -0.57
   const bottomR =
-    (shortSleeve ? dims.armUpperRadius : dims.armForearmRadius * 0.85) + offset
-  const midY = (bottomY + dims.shoulderY) / 2
+    (shortSleeve ? dims.armUpperRadius : dims.armForearmRadius * 0.88) + offset
+  const midY = bottomY / 2
   const midR =
-    (shortSleeve ? dims.armUpperRadius * 1.02 : dims.armForearmRadius * 1.05) +
+    (shortSleeve ? dims.armUpperRadius * 1.03 : dims.armForearmRadius * 1.05) +
     offset
   const topR = dims.armUpperRadius * 1.08 + offset
 
@@ -36,7 +36,7 @@ function buildSleeveGeometry(
     [
       { y: bottomY, rx: bottomR, rz: bottomR },
       { y: midY, rx: midR, rz: midR },
-      { y: dims.shoulderY - 0.01, rx: topR, rz: topR },
+      { y: 0.0, rx: topR, rz: topR },
     ],
     18,
     false,
@@ -49,7 +49,7 @@ function buildTorsoGarmentRings(
   dims: MannequinDimensions,
 ): LoftRing[] {
   const isOuter = code === 'jacket' || code === 'coat'
-  const offset = isOuter ? 0.032 : code === 'hoodie' ? 0.022 : 0.015
+  const offset = isOuter ? 0.038 : code === 'hoodie' ? 0.028 : 0.022
   const fullTorso = buildTorsoRings(dims, offset)
 
   if (code === 'dress') {
@@ -86,7 +86,6 @@ export function UpperAndOuterwearGarment({
   code,
   dims,
   color,
-  texture,
 }: UpperGarmentProps) {
   const isOuter = code === 'jacket' || code === 'coat'
   const hasSleeves = code !== 'dress'
@@ -111,14 +110,15 @@ export function UpperAndOuterwearGarment({
     }
   }, [bodyGeometry, sleeveGeometry])
 
-  const bodyMaterialProps = texture
-    ? { map: texture, color: '#ffffff', roughness: 0.78, metalness: 0.02 }
-    : { color, roughness: 0.78, metalness: 0.02 }
-
   return (
     <group>
       <mesh geometry={bodyGeometry}>
-        <meshStandardMaterial {...bodyMaterialProps} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          color={color}
+          roughness={0.82}
+          metalness={0.02}
+          side={THREE.DoubleSide}
+        />
       </mesh>
 
       {hasSleeves &&
@@ -126,13 +126,19 @@ export function UpperAndOuterwearGarment({
         [-1, 1].map((side) => (
           <group
             key={side}
-            position={[side * dims.armOffsetX, 0, 0]}
-            rotation={[0, 0, side * 0.06]}
+            position={[side * dims.armOffsetX, dims.shoulderY - 0.02, 0]}
+            rotation={[0, 0, side * 0.12]}
           >
+            <mesh position={[0, -0.01, 0]} scale={[0.92, 0.78, 0.92]}>
+              <sphereGeometry
+                args={[dims.armUpperRadius * 1.04 + sleeveOffset, 16, 14]}
+              />
+              <meshStandardMaterial color={color} roughness={0.82} metalness={0.02} />
+            </mesh>
             <mesh geometry={sleeveGeometry}>
               <meshStandardMaterial
                 color={color}
-                roughness={0.8}
+                roughness={0.82}
                 metalness={0.02}
                 side={THREE.DoubleSide}
               />

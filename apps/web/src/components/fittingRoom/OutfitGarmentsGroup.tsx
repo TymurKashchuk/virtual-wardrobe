@@ -25,6 +25,10 @@ function GarmentItemMesh({ item, dims }: GarmentItemMeshProps) {
   const color = getItemPrimaryHex(item)
   const texture = useItemTexture(item.id)
 
+  if (!code) {
+    return null
+  }
+
   if (
     code === 'tshirt' ||
     code === 'sweater' ||

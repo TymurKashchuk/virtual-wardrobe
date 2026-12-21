@@ -80,10 +80,10 @@ export function FittingRoomCanvas({
         gl={{ antialias: true, powerPreference: 'default' }}
       >
         <color attach="background" args={[stageBg]} />
-        <ambientLight intensity={0.75} />
-        <hemisphereLight args={['#ffffff', '#94a3b8', 0.65]} />
-        <directionalLight position={[2.8, 4.2, 3.2]} intensity={1.15} />
-        <directionalLight position={[-2.5, 2.5, -2.5]} intensity={0.45} />
+        <ambientLight intensity={0.45} />
+        <hemisphereLight args={['#ffffff', '#64748b', 0.4]} />
+        <directionalLight position={[2.8, 4.2, 3.2]} intensity={0.9} />
+        <directionalLight position={[-2.5, 2.5, -2.5]} intensity={0.35} />
 
         <group position={[0, 0, 0]}>
           <MannequinMesh params={params} />

@@ -103,7 +103,7 @@ export function LowerAndAccessoryGarment({
     if (code !== 'skirt') {
       return null
     }
-    const offset = 0.016
+    const offset = 0.012
     return buildLoftedGeometry(
       [
         {
@@ -136,6 +136,7 @@ export function LowerAndAccessoryGarment({
     }
   }, [pelvisGeometry, legGeometry, skirtGeometry])
 
+  const materialKey = texture ? texture.uuid : 'solid'
   const fabricProps = texture
     ? { map: texture, color: '#ffffff', roughness: 0.8, metalness: 0.02 }
     : { color, roughness: 0.8, metalness: 0.02 }
@@ -145,7 +146,12 @@ export function LowerAndAccessoryGarment({
       <group>
         {pelvisGeometry && (
           <mesh geometry={pelvisGeometry}>
-            <meshStandardMaterial {...fabricProps} side={THREE.DoubleSide} />
+            <meshStandardMaterial
+              color={color}
+              roughness={0.86}
+              metalness={0.02}
+              side={THREE.DoubleSide}
+            />
           </mesh>
         )}
         {legGeometry &&
@@ -155,7 +161,12 @@ export function LowerAndAccessoryGarment({
               geometry={legGeometry}
               position={[side * dims.legOffsetX, 0, 0]}
             >
-              <meshStandardMaterial {...fabricProps} side={THREE.DoubleSide} />
+              <meshStandardMaterial
+                color={color}
+                roughness={0.86}
+                metalness={0.02}
+                side={THREE.DoubleSide}
+              />
             </mesh>
           ))}
       </group>
@@ -165,25 +176,34 @@ export function LowerAndAccessoryGarment({
   if (code === 'skirt' && skirtGeometry) {
     return (
       <mesh geometry={skirtGeometry}>
-        <meshStandardMaterial {...fabricProps} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          key={materialKey}
+          {...fabricProps}
+          side={THREE.DoubleSide}
+        />
       </mesh>
     )
   }
 
   if (code === 'sneakers' || code === 'shoes') {
     const isSneaker = code === 'sneakers'
+    const shoeW = dims.ankleRadius * 1.25
     return (
       <group>
         {[-1, 1].map((side) => (
           <group key={side} position={[side * dims.legOffsetX, 0, 0]}>
-            <mesh position={[0, 0.048, 0.045]}>
-              <boxGeometry
-                args={[dims.ankleRadius * 2.4, isSneaker ? 0.072 : 0.064, 0.21]}
-              />
+            <mesh position={[0, 0.044, 0.046]} scale={[shoeW, 0.04, 0.115]}>
+              <sphereGeometry args={[1, 18, 14]} />
               <meshStandardMaterial color={color} roughness={0.62} />
             </mesh>
-            <mesh position={[0, 0.012, 0.045]}>
-              <boxGeometry args={[dims.ankleRadius * 2.5, 0.022, 0.22]} />
+            <mesh position={[0, 0.068, -0.004]}>
+              <cylinderGeometry
+                args={[dims.ankleRadius * 1.14, dims.ankleRadius * 1.2, 0.055, 16]}
+              />
+              <meshStandardMaterial color={color} roughness={0.65} />
+            </mesh>
+            <mesh position={[0, 0.012, 0.046]} scale={[shoeW * 1.06, 0.014, 0.12]}>
+              <cylinderGeometry args={[1, 1, 1, 18]} />
               <meshStandardMaterial
                 color={isSneaker ? '#f8fafc' : '#1e293b'}
                 roughness={0.8}
@@ -230,13 +250,13 @@ export function LowerAndAccessoryGarment({
   }
 
   return (
-    <group position={[dims.hipHalfW + 0.14, dims.hipY - 0.06, 0.04]}>
+    <group position={[dims.armOffsetX + 0.08, 0.62, 0.02]}>
       <mesh>
-        <boxGeometry args={[0.14, 0.18, 0.07]} />
-        <meshStandardMaterial {...fabricProps} />
+        <boxGeometry args={[0.13, 0.16, 0.065]} />
+        <meshStandardMaterial color={color} roughness={0.72} metalness={0.05} />
       </mesh>
-      <mesh position={[0, 0.13, 0]}>
-        <torusGeometry args={[0.055, 0.009, 10, 20, Math.PI]} />
+      <mesh position={[0, 0.11, 0]}>
+        <torusGeometry args={[0.048, 0.008, 10, 20, Math.PI]} />
         <meshStandardMaterial color={color} roughness={0.65} />
       </mesh>
     </group>

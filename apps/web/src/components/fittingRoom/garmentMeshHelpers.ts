@@ -35,21 +35,22 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<GarmentCode>([
   'bag',
 ])
 
-const CATEGORY_FALLBACK: Record<string, GarmentCode> = {
+const CATEGORY_FALLBACK: Record<string, GarmentCode | null> = {
   top: 'tshirt',
   bottom: 'pants',
   dress: 'dress',
   outerwear: 'jacket',
   shoes: 'sneakers',
-  accessories: 'bag',
+  accessories: null,
 }
 
-export function resolveGarmentCode(item: ItemDto): GarmentCode {
+export function resolveGarmentCode(item: ItemDto): GarmentCode | null {
   const code = item.garmentTypeCode?.toLowerCase()
   if (code && KNOWN_CODES.has(code)) {
     return code as GarmentCode
   }
-  return CATEGORY_FALLBACK[item.categoryCode.toLowerCase()] ?? 'tshirt'
+  const fallback = CATEGORY_FALLBACK[item.categoryCode.toLowerCase()]
+  return fallback === undefined ? 'tshirt' : fallback
 }
 
 export function getItemPrimaryHex(item: ItemDto): string {

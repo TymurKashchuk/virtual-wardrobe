@@ -41,11 +41,11 @@ export function MannequinMesh({ params }: MannequinMeshProps) {
     () =>
       buildLoftedGeometry(
         [
-          { y: 0.78, rx: dims.armForearmRadius * 0.72, rz: dims.armForearmRadius * 0.65 },
-          { y: 0.94, rx: dims.armForearmRadius * 0.92, rz: dims.armForearmRadius * 0.9 },
-          { y: 1.09, rx: dims.armForearmRadius, rz: dims.armForearmRadius },
-          { y: 1.24, rx: dims.armUpperRadius * 0.94, rz: dims.armUpperRadius * 0.96 },
-          { y: dims.shoulderY - 0.01, rx: dims.armUpperRadius, rz: dims.armUpperRadius * 1.02 },
+          { y: -0.60, rx: dims.armForearmRadius * 0.72, rz: dims.armForearmRadius * 0.65 },
+          { y: -0.44, rx: dims.armForearmRadius * 0.92, rz: dims.armForearmRadius * 0.9 },
+          { y: -0.29, rx: dims.armForearmRadius, rz: dims.armForearmRadius },
+          { y: -0.14, rx: dims.armUpperRadius * 0.94, rz: dims.armUpperRadius * 0.96 },
+          { y: 0.0, rx: dims.armUpperRadius, rz: dims.armUpperRadius * 1.02 },
         ],
         18,
         true,
@@ -103,21 +103,18 @@ export function MannequinMesh({ params }: MannequinMeshProps) {
 
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh
-            position={[side * dims.shoulderHalfW * 0.94, dims.shoulderY - 0.01, 0]}
-          >
-            <sphereGeometry args={[dims.armUpperRadius * 1.08, 16, 14]} />
-            <meshStandardMaterial
-              color={jointColor}
-              roughness={roughness}
-              metalness={metalness}
-            />
-          </mesh>
-
           <group
-            position={[side * dims.armOffsetX, 0, 0]}
-            rotation={[0, 0, side * 0.06]}
+            position={[side * dims.armOffsetX, dims.shoulderY - 0.02, 0]}
+            rotation={[0, 0, side * 0.12]}
           >
+            <mesh position={[0, 0.0, 0]}>
+              <sphereGeometry args={[dims.armUpperRadius * 1.02, 16, 14]} />
+              <meshStandardMaterial
+                color={jointColor}
+                roughness={roughness}
+                metalness={metalness}
+              />
+            </mesh>
             <mesh geometry={armGeometry}>
               <meshStandardMaterial
                 color={surfaceColor}
@@ -126,7 +123,7 @@ export function MannequinMesh({ params }: MannequinMeshProps) {
               />
             </mesh>
             <mesh
-              position={[0, 0.74, 0.008]}
+              position={[0, -0.64, 0.008]}
               scale={[dims.armForearmRadius * 0.72, 0.055, dims.armForearmRadius * 0.5]}
             >
               <sphereGeometry args={[1, 14, 12]} />

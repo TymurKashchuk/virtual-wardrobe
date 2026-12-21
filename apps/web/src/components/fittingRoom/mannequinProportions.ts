@@ -96,7 +96,7 @@ export function computeMannequinDimensions(
     calfRadius,
     ankleRadius,
     legOffsetX: hipHalfW * 0.47,
-    armOffsetX: shoulderHalfW + armUpperRadius * 0.42,
+    armOffsetX: shoulderHalfW + armUpperRadius * 0.55,
   }
 }
 
@@ -127,8 +127,8 @@ export function buildLoftedGeometry(
     for (let s = 0; s <= radialSegments; s++) {
       const u = s / radialSegments
       const theta = u * Math.PI * 2
-      const x = Math.sin(theta) * ring.rx
-      const z = Math.cos(theta) * ring.rz + zOffset
+      const x = -Math.sin(theta) * ring.rx
+      const z = -Math.cos(theta) * ring.rz + zOffset
       positions.push(x, ring.y, z)
       uvs.push(u, v)
     }

@@ -33,8 +33,10 @@ export function useItemTexture(itemId: string): THREE.Texture | null {
           }
           const texture = new THREE.Texture(image)
           texture.colorSpace = THREE.SRGBColorSpace
-          texture.wrapS = THREE.RepeatWrapping
+          texture.wrapS = THREE.ClampToEdgeWrapping
           texture.wrapT = THREE.ClampToEdgeWrapping
+          texture.repeat.set(2.4, 0.78)
+          texture.offset.set(-0.7, 0.11)
           texture.needsUpdate = true
           createdTexture = texture
           setState({ itemId, texture })
