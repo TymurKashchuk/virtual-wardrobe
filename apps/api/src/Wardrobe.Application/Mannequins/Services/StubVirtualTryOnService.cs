@@ -65,9 +65,25 @@ public class StubVirtualTryOnService : IVirtualTryOnService
             "not_configured",
             "stub",
             "Фотореалістична AI-примірка працює через зовнішній GPU-провайдер (IDM-VTON / FASHN AI), який ще не підключено в конфігурації. Використовуйте інтерактивний 3D-перегляд вище.",
+            string.Empty,
+            false,
+            null,
+            false,
             null,
             request.MannequinId,
             resolvedItemIds
         );
     }
+
+    public Task<TryOnStatusResponse> GetTryOnStatusAsync(
+        Guid userId,
+        VirtualTryOnRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new TryOnStatusResponse(string.Empty, false, null, false, null));
+
+    public Task<Stream?> GetCachedImageAsync(
+        Guid userId,
+        string cacheHash,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<Stream?>(null);
 }
