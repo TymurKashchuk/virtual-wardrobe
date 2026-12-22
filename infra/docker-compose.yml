@@ -28,6 +28,9 @@ services:
     restart: unless-stopped
     ports:
       - "8001:8000"
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      TRYON_SPACE: ${TRYON_SPACE:-yisol/IDM-VTON}
     volumes:
       - ai_models_cache:/cache
 

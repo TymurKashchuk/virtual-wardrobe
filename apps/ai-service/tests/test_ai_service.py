@@ -14,6 +14,11 @@ from app.services.classifier import (
 )
 from app.services.colors import extract_palette_colors
 from app.services.cutout import build_garment_texture, crop_to_content
+from app.services.tryon import (
+    TryOnProviderBusyError,
+    TryOnQuotaExceededError,
+    map_category_to_vton,
+)
 
 client = TestClient(app)
 
@@ -184,3 +189,57 @@ def test_warmup_models_invokes_cutout_and_classifier(monkeypatch):
 
     _warmup_models()
     assert called == ["cutout", "classifier"]
+
+
+def test_map_category_to_vton():
+    assert map_category_to_vton("dress") == "dresses"
+    assert map_category_to_vton("bottom") == "lower_body"
+    assert map_category_to_vton("top") == "upper_body"
+    assert map_category_to_vton("outerwear") == "upper_body"
+
+
+def test_tryon_endpoint_returns_webp_with_mocked_provider(monkeypatch):
+    garment = Image.new("RGBA", (120, 120), (30, 136, 229, 255))
+    rendered = Image.new("RGB", (256, 384), (240, 240, 240))
+    monkeypatch.setattr(
+        "app.routers.tryon.generate_tryon_image",
+        lambda **kwargs: rendered,
+    )
+
+    response = client.post(
+        "/api/v1/try-on",
+        files={"garment_file": ("shirt.png", make_png_bytes(garment), "image/png")},
+        data={
+            "body_type": "female",
+            "appearance": "light",
+            "category_code": "top",
+            "garment_description": "blue shirt",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert len(response.content) > 0
+
+
+def test_tryon_endpoint_maps_quota_and_busy_errors(monkeypatch):
+    garment = Image.new("RGBA", (80, 80), (229, 57, 53, 255))
+
+    def raise_quota(**kwargs):
+        raise TryOnQuotaExceededError("Quota exceeded")
+
+    monkeypatch.setattr("app.routers.tryon.generate_tryon_image", raise_quota)
+    quota_res = client.post(
+        "/api/v1/try-on",
+        files={"garment_file": ("dress.png", make_png_bytes(garment), "image/png")},
+    )
+    assert quota_res.status_code == 429
+
+    def raise_busy(**kwargs):
+        raise TryOnProviderBusyError("Busy")
+
+    monkeypatch.setattr("app.routers.tryon.generate_tryon_image", raise_busy)
+    busy_res = client.post(
+        "/api/v1/try-on",
+        files={"garment_file": ("dress.png", make_png_bytes(garment), "image/png")},
+    )
+    assert busy_res.status_code == 503
