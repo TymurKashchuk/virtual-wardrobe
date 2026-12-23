@@ -3,6 +3,7 @@ import type {
   CreateMannequinPayload,
   MannequinDto,
   MannequinListResponse,
+  TryOnStatusResponse,
   UpdateMannequinPayload,
   VirtualTryOnPayload,
   VirtualTryOnResponse,
@@ -42,6 +43,16 @@ export function deleteMannequin(id: string): Promise<void> {
 export function setDefaultMannequin(id: string): Promise<MannequinDto> {
   return apiFetch<MannequinDto>(`/api/v1/mannequins/${id}/default`, {
     method: 'POST',
+  })
+}
+
+export function getTryOnStatus(
+  payload: VirtualTryOnPayload,
+): Promise<TryOnStatusResponse> {
+  return apiFetch<TryOnStatusResponse>('/api/v1/fitting-room/try-on/status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   })
 }
 

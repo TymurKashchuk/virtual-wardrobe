@@ -3,6 +3,7 @@ import {
   createMannequin,
   deleteMannequin,
   getMannequins,
+  getTryOnStatus,
   requestVirtualTryOn,
   setDefaultMannequin,
   updateMannequin,
@@ -70,8 +71,34 @@ export function useSetDefaultMannequin() {
   })
 }
 
+export function useTryOnStatus(
+  mannequinId: string | null,
+  itemIds: string[],
+  outfitId?: string,
+) {
+  const sortedIds = [...itemIds].sort()
+  const enabled = Boolean(mannequinId) && sortedIds.length > 0
+
+  return useQuery({
+    queryKey: ['try-on-status', mannequinId, outfitId ?? null, sortedIds.join(',')],
+    queryFn: () =>
+      getTryOnStatus({
+        mannequinId: mannequinId!,
+        outfitId,
+        itemIds: sortedIds,
+      }),
+    enabled,
+    staleTime: 60 * 1000,
+  })
+}
+
 export function useVirtualTryOn() {
+  const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: (payload: VirtualTryOnPayload) => requestVirtualTryOn(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['try-on-status'] })
+    },
   })
 }

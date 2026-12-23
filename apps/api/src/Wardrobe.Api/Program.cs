@@ -21,6 +21,7 @@ builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptio
 builder.Services.Configure<GoogleAuthOptions>(builder.Configuration.GetSection(GoogleAuthOptions.SectionName));
 builder.Services.Configure<RecommendationOptions>(builder.Configuration.GetSection(RecommendationOptions.SectionName));
 builder.Services.Configure<AiServiceOptions>(builder.Configuration.GetSection(AiServiceOptions.SectionName));
+builder.Services.Configure<TryOnOptions>(builder.Configuration.GetSection(TryOnOptions.SectionName));
 builder.Services.Configure<MannequinOptions>(builder.Configuration.GetSection(MannequinOptions.SectionName));
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
 builder.Services.AddHttpClient<IWeatherService, OpenMeteoWeatherService>();
@@ -96,6 +97,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth-refresh", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 30));
     options.AddPolicy("shared-public", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 60));
     options.AddPolicy("items-analyze", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 15));
+    options.AddPolicy("fitting-room-tryon", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 5));
 });
 
 builder.Services.AddProblemDetails();

@@ -102,13 +102,26 @@ export interface VirtualTryOnPayload {
   mannequinId: string
   outfitId?: string
   itemIds?: string[]
+  forceRegenerate?: boolean
+}
+
+export interface TryOnStatusResponse {
+  cacheHash: string
+  hasImage: boolean
+  imageUrl: string | null
+  hasModel3d: boolean
+  model3dUrl: string | null
 }
 
 export interface VirtualTryOnResponse {
   status: string
   provider: string
   message: string
-  imageDataUrl: string | null
+  cacheHash: string
+  fromCache: boolean
+  imageUrl: string | null
+  hasModel3d: boolean
+  model3dUrl: string | null
   mannequinId: string
   itemIds: string[]
 }

@@ -33,6 +33,8 @@ public static class DependencyInjection
 
         var aiOptions = configuration.GetSection(AiServiceOptions.SectionName).Get<AiServiceOptions>()
             ?? new AiServiceOptions();
+        var tryOnOptions = configuration.GetSection(TryOnOptions.SectionName).Get<TryOnOptions>()
+            ?? new TryOnOptions();
 
         services.AddHttpClient(HttpAiPhotoService.HttpClientName, client =>
         {
@@ -43,9 +45,19 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(aiOptions.TimeoutSeconds, 1, 60));
         });
 
+        services.AddHttpClient(HttpAiTryOnClient.HttpClientName, client =>
+        {
+            if (Uri.TryCreate(aiOptions.BaseUrl, UriKind.Absolute, out var baseUri))
+            {
+                client.BaseAddress = baseUri;
+            }
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(tryOnOptions.TimeoutSeconds, 10, 180));
+        });
+
         services.AddScoped<HttpAiPhotoService>();
         services.AddScoped<IBackgroundRemovalService>(sp => sp.GetRequiredService<HttpAiPhotoService>());
         services.AddScoped<IGarmentClassifierService>(sp => sp.GetRequiredService<HttpAiPhotoService>());
+        services.AddScoped<IAiTryOnClient, HttpAiTryOnClient>();
 
         return services;
     }

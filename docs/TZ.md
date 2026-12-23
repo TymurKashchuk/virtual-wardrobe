@@ -147,7 +147,34 @@ MVP складається з шести модулів. Кожна вимога
 | **FR-8.2** | Примірка збережених образів та окремих речей | У Примірочній можна обрати будь-який збережений образ із «Моїх образів» або змінювати окремі речі по слотах прямо на манекені | Must |
 | **FR-8.3** | Швидкий перехід «Приміряти в 3D» | На картці перегляду збереженого образу (`OutfitDetailModal`) та в рекомендаціях є кнопка-ярлик «Приміряти в 3D», яка відкриває `/fitting-room?outfitId=...` і одразу одягає цей образ на активний манекен | Should |
 | **FR-8.4** | Базова бібліотека 3D-шаблонів одягу (фасонів) | Одяг рендериться через 3D-шаблони (`.glb`), прив'язані до тих самих Morph Targets, що й манекен, із накладанням вирізаної текстури/кольору речі; стартовий набір фасонів (розширюваний довідник у БД): Верх — футболка, светр/лонгслів, худі, сорочка; Низ — штани/джинси, шорти, спідниця; Сукні — сукня; Верхній одяг — куртка, пальто/тренч; Взуття — кросівки, туфлі/черевики; Аксесуари — головний убір, окуляри, сумка/рюкзак (інші аксесуари відображаються бейджами поруч) | Must |
-| **FR-8.5** | Кнопка фотореалістичної AI-примірки (Virtual Try-On) | Опціональна дія в Примірочній, яка бере рендер активного манекена + фото речей образу та генерує реалістичне зображення; перед запуском показується чітке попередження про очікувану затримку (наприклад, 15–30 с), щоб користувач запускав генерацію свідомо | Should |
+| **FR-8.5** | Фотореалістична 2D AI-примірка (Virtual Try-On) з кешуванням по хешу | У Примірочній є режим «Фото-примірка (AI)», який на основі параметрів активного манекена та реальних фото речей образу генерує фотореалістичне 2D-зображення; результат кешується на сервері за детермінованим SHA-256 хешем комбінації (повторний перегляд того самого образу на тому самому манекені відкривається миттєво з кешу без витрати AI-квот); для нової генерації показується явне попередження про затримку (~15–30 с) та доступна кнопка «Перегенерувати» | Should |
+| **FR-8.6** | Генерація інтерактивної 3D `.glb`-моделі образу з 2D-рендера (`Hunyuan3D-2`) | На основі готового 2D-рендера (`FR-8.5`) користувач може свідомо запустити генерацію 3D-моделі (`.glb`) з фотореалістичною текстурою для обертання на 360° прямо в `FittingRoomCanvas`; перед запуском показується попередження про очікувану затримку (~45–60 с); згенерований `.glb` кешується за тим самим SHA-256 хешем і при повторному перегляді завантажується миттєво без витрати квот | Should |
+
+#### Деталі реалізації та граничні випадки (`FR-8.5` – `FR-8.6`)
+* **Двокроковий пайплайн (розділено на 2 незалежні етапи та 2 гілки розробки):**
+  1. *Етап 1 — 2D AI Virtual Try-On (`FR-8.5`):* Python `ai-service` приймає базове студійне фото манекена (відповідної статі `male`/`female` та кольору `light`/`dark`) + фото обраних речей і через абстрактний провайдер генерує реалістичне 2D-зображення (`WebP`).
+  2. *Етап 2 — 2D → 3D `.glb` (`FR-8.6`):* Python `ai-service` приймає готове 2D-зображення з Етапу 1 (на чистому фоні) і через Image-to-3D провайдер генерує бінарний `.glb` файл для `useGLTF` у Three.js.
+* **Кешування по детермінованому хешу (економія лімітів):**
+  * Обчислюється `cacheHash = SHA-256(bodyType | appearance | height | weight | shoulders | waist | hips | sorted(itemId:photoKey))`.
+  * Файли зберігаються в `IFileStorage` за ключами `tryon/{userId}/{cacheHash}.webp` та `tryon/{userId}/{cacheHash}.glb` без створення додаткових таблиць у БД.
+  * Будь-яка зміна параметрів манекена чи заміна фото речі автоматично змінює хеш, тому застарілий рендер не підставляється.
+  * Віддача файлів — виключно через авторизовані ендпоінти з перевіркою `userId` (`NFR-8`).
+  * Конфігурований ліміт кешу `TryOnOptions:MaxCachedPerUser = 50` (найстаріші файли видаляються автоматично при перевищенні).
+* **Провайдери (заміна через конфігурацію `NFR-27`):**
+  * *Стартовий безкоштовний варіант (2D Try-On):* Hugging Face ZeroGPU Space (`IDM-VTON` / `CatVTON`) через `gradio_client` із безкоштовним `HF_TOKEN` (~15–20 генерацій/день без прив'язки картки).
+  * *Стартовий безкоштовний варіант (2D → 3D):* Hugging Face ZeroGPU Space `tencent/Hunyuan3D-2` (або `Hunyuan3D-2mini-Turbo`) через `gradio_client` (~3–5 нових 3D-моделей/день; усі закешовані — безлімітно).
+  * *Альтернативи для продакшну:* 2D Try-On — `FASHN AI API`, `fal.ai`, `Replicate`, `Google Vertex AI Virtual Try-On`; 3D — `Tripo3D API`, `Meshy API`, self-hosted `Hunyuan3D-2` на GPU.
+* **Граничні випадки (edge cases):**
+  * *Повторне відкриття вже згенерованого образу:* при переході на вкладку «Фото-примірка» клієнт викликає легкий `POST /api/v1/fitting-room/try-on/status` і, якщо `hasImage = true` (або `hasModel3d = true`), показує закешований результат миттєво без кліку «Згенерувати».
+  * *Вичерпання денної квоти Hugging Face / черга / таймаут (> 90 с для 2D або > 150 с для 3D):* бекенд не повертає `500`, а повертає структуровану відповідь зі статусом `quota_exceeded` / `provider_busy` / `timeout` і зрозумілим повідомленням українською; базовий 3D-манекен та закешовані результати продовжують працювати.
+  * *Багатошарові образи в 2D Try-On:* речі сортуються за шарами (низ → верх/сукня → верхній одяг); якщо обрано кілька шарів, виконується послідовне накладання (або основний видимий шар залежно від можливостей провайдера).
+  * *Rate limiting:* окрема політика обмеження частоти (5 генерацій/хв на користувача) для захисту зовнішніх AI-квот.
+* **Контракти API:**
+  * `POST /api/v1/fitting-room/try-on/status` → `{ mannequinId, outfitId?, itemIds? }` → `{ cacheHash, hasImage, imageUrl?, hasModel3d, model3dUrl? }`.
+  * `POST /api/v1/fitting-room/try-on` → `{ mannequinId, outfitId?, itemIds?, forceRegenerate? }` → `{ status, provider, message, cacheHash, fromCache, imageUrl?, hasModel3d, model3dUrl? }`.
+  * `POST /api/v1/fitting-room/try-on/model-3d` → `{ mannequinId, outfitId?, itemIds?, forceRegenerate? }` → `{ status, provider, message, cacheHash, fromCache, model3dUrl? }`.
+  * `GET /api/v1/fitting-room/try-on/{hash}/image` (`Auth`) → `image/webp`.
+  * `GET /api/v1/fitting-room/try-on/{hash}/model` (`Auth`) → `model/gltf-binary`.
 
 ### 3.9. AI-обробка фото та фасони (v2)
 Обробка фото виконується асинхронно/одноразово при додаванні або заміні фото речі, щоб не гальмувати перегляд шафи чи Примірочної.
@@ -413,9 +440,9 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 * **Файли:** `IFileStorage` (Docker volume на диску), `IImageProcessor` (SkiaSharp / ImageSharp).
 * **Пошта:** `IEmailSender`, MailKit, Mailpit (SMTP 1025, Web UI 8025).
 * **3D (v2):** Three.js (`@react-three/fiber`, `@react-three/drei`), окремий lazy-loaded chunk для `/fitting-room`; базові `.glb`-моделі манекенів (`male`/`female`) і шаблонів одягу з **Blender + MakeHuman / MPFB2**, стиснення **Draco**, спільні Morph Targets.
-* **AI-обробка фото (v2):** абстрактні інтерфейси в `.NET` (`IBackgroundRemovalService`, `IGarmentClassifierService`, `IItemAutoFillService`, `IVirtualTryOnService`) із можливістю заміни провайдера через конфігурацію.
-  * *Стартовий безкоштовний варіант (для розробки й тестів):* Python (FastAPI) мікросервіс у `infra/docker-compose.yml` — `rembg` / `BiRefNet` (вирізання фону на CPU за 2–5 с) + k-means у CIE Lab (домінантні кольори) + `CLIP` (автовизначення категорії, фасону, стилю й сезону на CPU); для Virtual Try-On — безкоштовний провайдер (Hugging Face Spaces API з `IDM-VTON`/`CatVTON`, free tier зовнішніх API або stub-провайдер для локальних тестів без GPU).
-  * *Альтернативи для подальшого покращення / продакшну:* вирізання фону — `remove.bg API`, `Photoroom API`, self-hosted `BiRefNet` на GPU; визначення фасону й атрибутів — Vision LLM API (`Gemini Vision`, `OpenAI Vision`); фотореалістична AI-примірка — `FASHN AI API`, `Google Vertex AI Virtual Try-On`, `Replicate` / `fal.ai` (`IDM-VTON`, `CatVTON`, `Kling/Kolors VTON`) або власний GPU-сервер (NVIDIA 16+ ГБ VRAM).
+* **AI-обробка фото (v2):** абстрактні інтерфейси в `.NET` (`IBackgroundRemovalService`, `IGarmentClassifierService`, `IItemAutoFillService`, `IVirtualTryOnService`, `IModel3DGeneratorService`) із можливістю заміни провайдера через конфігурацію.
+  * *Стартовий безкоштовний варіант (для розробки й тестів):* Python (FastAPI) мікросервіс у `infra/docker-compose.yml` — `rembg` / `BiRefNet` (вирізання фону на CPU за 2–5 с) + k-means у CIE Lab (домінантні кольори) + `CLIP` (автовизначення категорії, фасону, стилю й сезону на CPU); для Virtual Try-On та 2D→3D — безкоштовні Hugging Face ZeroGPU Spaces через `gradio_client` (`IDM-VTON`/`CatVTON` для 2D та `tencent/Hunyuan3D-2` для `.glb`) із SHA-256 кешуванням результатів на диск.
+  * *Альтернативи для подальшого покращення / продакшну:* вирізання фону — `remove.bg API`, `Photoroom API`, self-hosted `BiRefNet` на GPU; визначення фасону й атрибутів — Vision LLM API (`Gemini Vision`, `OpenAI Vision`); фотореалістична AI-примірка — `FASHN AI API`, `Google Vertex AI Virtual Try-On`, `Replicate` / `fal.ai`; Image-to-3D — `Tripo3D API`, `Meshy API` або власний GPU-сервер (NVIDIA 16+ ГБ VRAM).
 * **Погода та геокодинг (v2):** абстрактний інтерфейс `IWeatherService` у `.NET` із кешуванням прогнозу на 30 хв та конфігурованим провайдером.
   * *Стартовий безкоштовний варіант:* **Open-Meteo Weather API** (поточна погода без API-ключа) + **Open-Meteo Geocoding API** (пошук міст із підказками в реальному часі та координатами).
   * *Альтернативи для майбутнього:* `OpenWeatherMap API`, `WeatherAPI`, `Visual Crossing` — заміна провайдера через DI/конфігурацію без змін у бізнес-логіці й фронтенді.
@@ -453,7 +480,7 @@ $$Score = 0.5 \cdot C + 0.3 \cdot S + 0.2 \cdot F$$
 * `/api/v1/shared/outfits/{token}/*` (v2: публічний read-only перегляд картки образу та його мініатюр по активному токену)
 * `/api/v1/recommendations` (POST з правилами beam search)
 * `/api/v1/mannequins/*` (v2: CRUD, перевірка ліміту, встановлення активного `POST /{id}/default`)
-* `/api/v1/fitting-room/try-on` (v2: POST запуск опціональної фотореалістичної AI-примірки за `mannequinId` + `outfitId`/`itemIds`)
+* `/api/v1/fitting-room/try-on/*` (v2: `POST /status` перевірка кешу по хешу, `POST /` запуск 2D AI-примірки з кешуванням, `POST /model-3d` генерація `.glb` через Hunyuan3D, `GET /{hash}/image` та `GET /{hash}/model`)
 * `/api/v1/weather/*` (v2: `GET /current` по збереженій локації або координатах, `GET /cities?q=...` для автодоповнення пошуку міст)
 * `/api/v1/calendar/*` (v2: CRUD записів носіння/планування по діапазону дат, `GET /stats` — статистика шафи)
 * `/api/v1/trips/*` (v2: CRUD поїздок/валіз, дедуплікований чекліст, `PATCH /{id}/items/{itemId}/packed`, `POST /{id}/reset-packed`)

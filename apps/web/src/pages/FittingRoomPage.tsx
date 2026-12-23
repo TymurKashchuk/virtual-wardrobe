@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Box, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getItems } from '../api/items'
@@ -18,11 +19,13 @@ import {
   type MannequinDraft,
 } from '../components/fittingRoom/MannequinControlsPanel'
 import { OutfitGarmentsGroup } from '../components/fittingRoom/OutfitGarmentsGroup'
+import { TryOnPreviewPanel } from '../components/fittingRoom/TryOnPreviewPanel'
 import {
   useCreateMannequin,
   useDeleteMannequin,
   useMannequins,
   useSetDefaultMannequin,
+  useTryOnStatus,
   useUpdateMannequin,
   useVirtualTryOn,
 } from '../hooks/useMannequinQueries'
@@ -160,6 +163,7 @@ export function FittingRoomPage() {
 
   const [mannequinError, setMannequinError] = useState<string | null>(null)
   const [manualWornIds, setManualWornIds] = useState<string[] | null>(null)
+  const [viewMode, setViewMode] = useState<'3d' | 'photo'>('3d')
 
   const wardrobeItems = useMemo(
     () => itemsQuery.data?.items ?? [],
@@ -182,6 +186,13 @@ export function FittingRoomPage() {
       .map((id) => byId.get(id))
       .filter((item): item is ItemDto => Boolean(item))
   }, [wardrobeItems, manualWornIds, activeOutfitQuery.data, urlItemIdsRaw])
+
+  const wornItemIds = useMemo(() => wornItems.map((i) => i.id), [wornItems])
+  const tryOnStatusQuery = useTryOnStatus(
+    selectedMannequin?.id ?? null,
+    wornItemIds,
+    activeOutfitId && manualWornIds === null ? activeOutfitId : undefined,
+  )
 
   const handleChangeDraft = (patch: Partial<MannequinDraft>) => {
     setMannequinError(null)
@@ -264,14 +275,16 @@ export function FittingRoomPage() {
     setSearchParams({}, { replace: true })
   }
 
-  const handleRunTryOn = () => {
+  const handleRunTryOn = (forceRegenerate = false) => {
     if (!selectedMannequin || wornItems.length === 0) {
       return
     }
+    setViewMode('photo')
     tryOnMutation.mutate({
       mannequinId: selectedMannequin.id,
       outfitId: activeOutfitId && manualWornIds === null ? activeOutfitId : undefined,
-      itemIds: wornItems.map((i) => i.id),
+      itemIds: wornItemIds,
+      forceRegenerate,
     })
   }
 
@@ -288,10 +301,66 @@ export function FittingRoomPage() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="lg:sticky lg:top-20 lg:self-start">
-            <FittingRoomCanvas params={draft}>
-              <OutfitGarmentsGroup params={draft} items={wornItems} />
-            </FittingRoomCanvas>
+          <div className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  viewMode === '3d'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Box className="h-3.5 w-3.5" />
+                3D-огляд (360°)
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('photo')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  viewMode === 'photo'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles
+                  className={`h-3.5 w-3.5 ${
+                    viewMode === 'photo' ? 'text-amber-400' : 'text-amber-500'
+                  }`}
+                />
+                Фото-примірка (AI)
+                {tryOnStatusQuery.data?.hasImage && (
+                  <span
+                    title="Вже є в кеші"
+                    className="h-2 w-2 rounded-full bg-emerald-400"
+                  />
+                )}
+              </button>
+            </div>
+
+            {viewMode === '3d' ? (
+              <FittingRoomCanvas params={draft}>
+                <OutfitGarmentsGroup params={draft} items={wornItems} />
+              </FittingRoomCanvas>
+            ) : (
+              <TryOnPreviewPanel
+                hasSavedMannequin={Boolean(selectedMannequin)}
+                wornItemsCount={wornItems.length}
+                isCheckingCache={tryOnStatusQuery.isFetching}
+                cacheStatus={tryOnStatusQuery.data ?? null}
+                isGenerating={tryOnMutation.isPending}
+                tryOnResult={tryOnMutation.data ?? null}
+                tryOnError={
+                  tryOnMutation.error instanceof ApiError
+                    ? tryOnMutation.error.message
+                    : tryOnMutation.error
+                      ? 'Помилка запуску AI-примірки.'
+                      : null
+                }
+                onGenerate={(force) => handleRunTryOn(force)}
+              />
+            )}
           </div>
 
           <div className="space-y-4">
@@ -351,7 +420,7 @@ export function FittingRoomPage() {
               onSelectOutfit={handleSelectOutfit}
               onToggleItem={handleToggleItem}
               onClearWorn={handleClearWorn}
-              onRunTryOn={handleRunTryOn}
+              onRunTryOn={() => handleRunTryOn(false)}
             />
           </div>
         </div>

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from app.routers.classification import router as classification_router
 from app.routers.images import router as images_router
+from app.routers.tryon import router as tryon_router
 from app.schemas import HealthResponse
 from app.services.classifier import warmup_classifier
 from app.services.cutout import warmup_cutout
@@ -46,6 +47,7 @@ app = FastAPI(
 
 app.include_router(images_router)
 app.include_router(classification_router)
+app.include_router(tryon_router)
 
 
 @app.get("/health", response_model=HealthResponse)
