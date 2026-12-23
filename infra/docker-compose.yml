@@ -31,8 +31,13 @@ services:
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
       TRYON_SPACE: ${TRYON_SPACE:-yisol/IDM-VTON}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_TRYON_MODEL: ${GEMINI_TRYON_MODEL:-gemini-2.5-flash-image}
+      VERTEX_KEY_PATH: /credentials/vertex-key.json
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-global}
     volumes:
       - ai_models_cache:/cache
+      - ./credentials:/credentials:ro
 
 volumes:
   postgres_data:

@@ -5,6 +5,7 @@ from app.services.tryon import (
     TryOnProviderBusyError,
     TryOnQuotaExceededError,
     build_default_mannequin_image,
+    generate_full_outfit_tryon,
     generate_tryon_image,
 )
 
@@ -49,3 +50,44 @@ async def generate_virtual_tryon(
 
     webp_bytes = encode_webp(result_image, quality=90)
     return Response(content=webp_bytes, media_type="image/webp")
+
+
+@router.post("/try-on/outfit")
+async def generate_full_outfit_tryon_endpoint(
+    garment_files: list[UploadFile] = File(...),
+    category_codes: list[str] = Form(...),
+    garment_descriptions: list[str] = Form(...),
+    body_type: str = Form("female"),
+    appearance: str = Form("light"),
+) -> Response:
+    if not garment_files:
+        raise HTTPException(status_code=400, detail="At least one garment image is required.")
+
+    garment_images = []
+    for upload in garment_files:
+        raw = await upload.read()
+        try:
+            garment_images.append(open_image_from_bytes(raw))
+        except InvalidImageError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    person_image = build_default_mannequin_image(body_type, appearance)
+
+    try:
+        result_image, provider = generate_full_outfit_tryon(
+            person_image=person_image,
+            garment_images=garment_images,
+            garment_descriptions=garment_descriptions,
+            category_codes=category_codes,
+        )
+    except TryOnQuotaExceededError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except TryOnProviderBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    webp_bytes = encode_webp(result_image, quality=90)
+    return Response(
+        content=webp_bytes,
+        media_type="image/webp",
+        headers={"X-TryOn-Provider": provider},
+    )
