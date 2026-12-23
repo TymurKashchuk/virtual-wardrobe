@@ -97,6 +97,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth-refresh", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 30));
     options.AddPolicy("shared-public", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 60));
     options.AddPolicy("items-analyze", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 15));
+    options.AddPolicy("fitting-room-tryon", httpContext => CreateIpSlidingPartition(httpContext, permitLimit: 5));
 });
 
 builder.Services.AddProblemDetails();
