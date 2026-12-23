@@ -1,5 +1,11 @@
 namespace Wardrobe.Application.Common.Interfaces;
 
+public record TryOnGarmentInput(
+    byte[] ImageBytes,
+    string CategoryCode,
+    string Description
+);
+
 public record AiTryOnProviderResult(
     string Status,
     string Provider,
@@ -9,12 +15,9 @@ public record AiTryOnProviderResult(
 
 public interface IAiTryOnClient
 {
-    Task<AiTryOnProviderResult> GenerateTryOnAsync(
-        byte[] garmentBytes,
-        byte[]? personBytes,
+    Task<AiTryOnProviderResult> GenerateOutfitTryOnAsync(
+        IReadOnlyList<TryOnGarmentInput> garments,
         string bodyType,
         string appearance,
-        string categoryCode,
-        string garmentDescription,
         CancellationToken cancellationToken = default);
 }

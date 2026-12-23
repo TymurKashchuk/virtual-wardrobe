@@ -25,13 +25,10 @@ public class HttpAiTryOnClient : IAiTryOnClient
         _logger = logger;
     }
 
-    public async Task<AiTryOnProviderResult> GenerateTryOnAsync(
-        byte[] garmentBytes,
-        byte[]? personBytes,
+    public async Task<AiTryOnProviderResult> GenerateOutfitTryOnAsync(
+        IReadOnlyList<TryOnGarmentInput> garments,
         string bodyType,
         string appearance,
-        string categoryCode,
-        string garmentDescription,
         CancellationToken cancellationToken = default)
     {
         if (!_options.Enabled)
@@ -48,31 +45,32 @@ public class HttpAiTryOnClient : IAiTryOnClient
             var client = _httpClientFactory.CreateClient(HttpClientName);
             using var content = new MultipartFormDataContent();
 
-            var garmentContent = new ByteArrayContent(garmentBytes);
-            garmentContent.Headers.ContentType = new MediaTypeHeaderValue("image/webp");
-            content.Add(garmentContent, "garment_file", "garment.webp");
-
-            if (personBytes is { Length: > 0 })
+            for (var i = 0; i < garments.Count; i++)
             {
-                var personContent = new ByteArrayContent(personBytes);
-                personContent.Headers.ContentType = new MediaTypeHeaderValue("image/webp");
-                content.Add(personContent, "person_file", "person.webp");
+                var garment = garments[i];
+                var fileContent = new ByteArrayContent(garment.ImageBytes);
+                fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/webp");
+                content.Add(fileContent, "garment_files", $"garment_{i}.webp");
+                content.Add(new StringContent(garment.CategoryCode), "category_codes");
+                content.Add(new StringContent(garment.Description), "garment_descriptions");
             }
 
             content.Add(new StringContent(bodyType), "body_type");
             content.Add(new StringContent(appearance), "appearance");
-            content.Add(new StringContent(categoryCode), "category_code");
-            content.Add(new StringContent(garmentDescription), "garment_description");
 
-            using var response = await client.PostAsync("/api/v1/try-on", content, cancellationToken);
+            using var response = await client.PostAsync("/api/v1/try-on/outfit", content, cancellationToken);
+
+            var provider = response.Headers.TryGetValues("X-TryOn-Provider", out var values)
+                ? values.FirstOrDefault() ?? "ai-service"
+                : "ai-service";
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 return new AiTryOnProviderResult(
                     "quota_exceeded",
-                    "huggingface",
+                    provider,
                     null,
-                    "Вичерпано безкоштовну денну квоту Hugging Face ZeroGPU. Спробуйте пізніше або використайте 3D-огляд.");
+                    "Вичерпано безкоштовну денну квоту AI-примірки. Спробуйте пізніше або використайте 3D-огляд.");
             }
 
             if (!response.IsSuccessStatusCode)
@@ -82,19 +80,19 @@ public class HttpAiTryOnClient : IAiTryOnClient
                     (int)response.StatusCode);
                 return new AiTryOnProviderResult(
                     "provider_busy",
-                    "huggingface",
+                    provider,
                     null,
                     "Сервіс AI-примірки зараз перевантажений або прокидається. Спробуйте ще раз через хвилину.");
             }
 
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return new AiTryOnProviderResult("ok", "huggingface", bytes, null);
+            return new AiTryOnProviderResult("ok", provider, bytes, null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new AiTryOnProviderResult(
                 "timeout",
-                "huggingface",
+                "ai-service",
                 null,
                 "Перевищено час очікування AI-примірки. Спробуйте ще раз трохи пізніше.");
         }
@@ -103,7 +101,7 @@ public class HttpAiTryOnClient : IAiTryOnClient
             _logger.LogWarning(ex, "AI try-on request failed.");
             return new AiTryOnProviderResult(
                 "provider_busy",
-                "huggingface",
+                "ai-service",
                 null,
                 "Не вдалося з'єднатися з AI-сервісом примірки. Перевірте, що контейнер ai-service запущений.");
         }

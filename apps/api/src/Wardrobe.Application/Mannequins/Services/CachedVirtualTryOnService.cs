@@ -73,65 +73,28 @@ public class CachedVirtualTryOnService : IVirtualTryOnService
             );
         }
 
-        var tryOnLayers = SelectTryOnLayers(items);
-        if (tryOnLayers.Count == 0)
+        var orderedItems = OrderOutfitItems(items);
+        var garmentInputs = new List<TryOnGarmentInput>();
+
+        foreach (var item in orderedItems)
         {
-            throw new InvalidOperationException(
-                "Оберіть хоча б одну річ одягу (верх, низ, сукню або верхній одяг) для AI-примірки.");
-        }
-
-        var bodyType = mannequin.BodyType == MannequinBodyType.Male ? "male" : "female";
-        var appearance = mannequin.Appearance == MannequinAppearance.Dark ? "dark" : "light";
-
-        byte[]? currentPersonBytes = null;
-        string providerName = "huggingface";
-
-        foreach (var layer in tryOnLayers)
-        {
-            var garmentBytes = await ReadItemBytesAsync(layer, cancellationToken);
+            var garmentBytes = await ReadItemBytesAsync(item, cancellationToken);
             if (garmentBytes == null || garmentBytes.Length == 0)
             {
                 continue;
             }
 
-            var categoryCode = layer.Category?.Code ?? "top";
-            var description = BuildGarmentDescription(layer);
-
-            var providerResult = await _aiTryOnClient.GenerateTryOnAsync(
+            garmentInputs.Add(new TryOnGarmentInput(
                 garmentBytes,
-                currentPersonBytes,
-                bodyType,
-                appearance,
-                categoryCode,
-                description,
-                cancellationToken);
-
-            providerName = providerResult.Provider;
-
-            if (providerResult.Status != "ok" || providerResult.ImageBytes == null || providerResult.ImageBytes.Length == 0)
-            {
-                return new VirtualTryOnResponse(
-                    providerResult.Status,
-                    providerResult.Provider,
-                    providerResult.ErrorMessage ?? "Не вдалося виконати AI-примірку. Спробуйте ще раз пізніше.",
-                    cacheHash,
-                    false,
-                    null,
-                    hasModel3d,
-                    modelUrl,
-                    mannequin.Id,
-                    itemIds
-                );
-            }
-
-            currentPersonBytes = providerResult.ImageBytes;
+                item.Category?.Code ?? "top",
+                BuildGarmentDescription(item)));
         }
 
-        if (currentPersonBytes == null || currentPersonBytes.Length == 0)
+        if (garmentInputs.Count == 0)
         {
             return new VirtualTryOnResponse(
                 "provider_busy",
-                providerName,
+                "ai-service",
                 "Не вдалося прочитати фото речей для AI-примірки.",
                 cacheHash,
                 false,
@@ -143,11 +106,36 @@ public class CachedVirtualTryOnService : IVirtualTryOnService
             );
         }
 
-        await _fileStorage.SaveFileAsync(imageKey, currentPersonBytes, cancellationToken);
+        var bodyType = mannequin.BodyType == MannequinBodyType.Male ? "male" : "female";
+        var appearance = mannequin.Appearance == MannequinAppearance.Dark ? "dark" : "light";
+
+        var providerResult = await _aiTryOnClient.GenerateOutfitTryOnAsync(
+            garmentInputs,
+            bodyType,
+            appearance,
+            cancellationToken);
+
+        if (providerResult.Status != "ok" || providerResult.ImageBytes == null || providerResult.ImageBytes.Length == 0)
+        {
+            return new VirtualTryOnResponse(
+                providerResult.Status,
+                providerResult.Provider,
+                providerResult.ErrorMessage ?? "Не вдалося виконати AI-примірку. Спробуйте ще раз пізніше.",
+                cacheHash,
+                false,
+                null,
+                hasModel3d,
+                modelUrl,
+                mannequin.Id,
+                itemIds
+            );
+        }
+
+        await _fileStorage.SaveFileAsync(imageKey, providerResult.ImageBytes, cancellationToken);
 
         return new VirtualTryOnResponse(
             "ready",
-            providerName,
+            providerResult.Provider,
             "Фото-примірку згенеровано та збережено в кеш.",
             cacheHash,
             false,
@@ -266,40 +254,22 @@ public class CachedVirtualTryOnService : IVirtualTryOnService
         return (mannequin, items);
     }
 
-    private static List<Item> SelectTryOnLayers(IReadOnlyList<Item> items)
+    private static List<Item> OrderOutfitItems(IReadOnlyList<Item> items)
     {
-        var ordered = new List<Item>();
-
-        var bottom = items.FirstOrDefault(i => i.Category?.Code == "bottom");
-        var dress = items.FirstOrDefault(i => i.Category?.Code == "dress");
-        var top = items.FirstOrDefault(i => i.Category?.Code == "top");
-        var outerwear = items.FirstOrDefault(i => i.Category?.Code == "outerwear");
-
-        if (dress is not null)
+        static int GetPriority(string? categoryCode) => categoryCode switch
         {
-            ordered.Add(dress);
-            if (outerwear is not null)
-            {
-                ordered.Add(outerwear);
-            }
-            return ordered;
-        }
+            "dress" => 1,
+            "outerwear" => 2,
+            "top" => 3,
+            "bottom" => 4,
+            "shoes" => 5,
+            _ => 6
+        };
 
-        if (bottom is not null)
-        {
-            ordered.Add(bottom);
-        }
-
-        if (outerwear is not null)
-        {
-            ordered.Add(outerwear);
-        }
-        else if (top is not null)
-        {
-            ordered.Add(top);
-        }
-
-        return ordered;
+        return items
+            .OrderBy(i => GetPriority(i.Category?.Code))
+            .ThenBy(i => i.Id)
+            .ToList();
     }
 
     private static string BuildGarmentDescription(Item item)

@@ -202,17 +202,14 @@ public class VirtualTryOnServiceTests
 
         public CountingTryOnClient(byte[] resultBytes) => _resultBytes = resultBytes;
 
-        public Task<AiTryOnProviderResult> GenerateTryOnAsync(
-            byte[] garmentBytes,
-            byte[]? personBytes,
+        public Task<AiTryOnProviderResult> GenerateOutfitTryOnAsync(
+            IReadOnlyList<TryOnGarmentInput> garments,
             string bodyType,
             string appearance,
-            string categoryCode,
-            string garmentDescription,
             CancellationToken cancellationToken = default)
         {
             CallCount++;
-            return Task.FromResult(new AiTryOnProviderResult("ok", "huggingface", _resultBytes, null));
+            return Task.FromResult(new AiTryOnProviderResult("ok", "gemini", _resultBytes, null));
         }
     }
 }
