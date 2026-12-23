@@ -254,9 +254,9 @@ export function FittingRoomOutfitPanel({
         {tryOnResult && (
           <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
             <p>{tryOnResult.message}</p>
-            {tryOnResult.imageDataUrl && (
-              <img
-                src={tryOnResult.imageDataUrl}
+            {tryOnResult.imageUrl && (
+              <AuthImage
+                src={tryOnResult.imageUrl}
                 alt="Результат AI-примірки"
                 className="mt-2 w-full rounded-lg object-cover"
               />
