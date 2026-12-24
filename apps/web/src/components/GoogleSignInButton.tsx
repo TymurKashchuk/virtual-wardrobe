@@ -57,7 +57,6 @@ export function GoogleSignInButton({
           onSuccess={(res) => void handleSuccess(res)}
           onError={() => onError('Не вдалося виконати вхід через Google.')}
           text={text}
-          locale="uk"
           theme="outline"
           size="large"
           width="334"
