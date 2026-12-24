@@ -11,6 +11,7 @@ export interface AuthContextValue {
   user: AuthUser | null
   isInitializing: boolean
   login: (payload: LoginPayload) => Promise<void>
+  loginWithGoogle: (idToken: string) => Promise<void>
   logout: () => Promise<void>
   updateDisplayName: (displayName: string) => void
   resetSession: () => void

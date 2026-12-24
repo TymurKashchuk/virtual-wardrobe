@@ -27,6 +27,16 @@ export async function login(payload: LoginPayload): Promise<AuthResponse> {
   return data
 }
 
+export async function googleLogin(idToken: string): Promise<AuthResponse> {
+  const data = await apiFetch<AuthResponse>('/api/v1/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+    skipAuthRefresh: true,
+  })
+  setAccessToken(data.accessToken)
+  return data
+}
+
 export async function register(payload: RegisterPayload): Promise<RegisterResponse> {
   return apiFetch<RegisterResponse>('/api/v1/auth/register', {
     method: 'POST',

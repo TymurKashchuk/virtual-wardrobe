@@ -50,6 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    const response = await authApi.googleLogin(idToken)
+    setUser({
+      userId: response.userId,
+      email: response.email,
+      displayName: response.displayName,
+    })
+  }, [])
+
   const resetSession = useCallback(() => {
     setUser(null)
     queryClient.clear()
@@ -69,11 +78,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isInitializing,
       login,
+      loginWithGoogle,
       logout,
       updateDisplayName,
       resetSession,
     }),
-    [user, isInitializing, login, logout, updateDisplayName, resetSession],
+    [user, isInitializing, login, loginWithGoogle, logout, updateDisplayName, resetSession],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
