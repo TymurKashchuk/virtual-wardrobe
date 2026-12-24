@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import * as authApi from '../api/auth'
 import { ApiError } from '../api/client'
+import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { ResendConfirmationBox } from '../components/ResendConfirmationBox'
 
 export function RegisterPage() {
@@ -177,6 +178,8 @@ export function RegisterPage() {
             {isSubmitting ? 'Реєструємо...' : 'Зареєструватися'}
           </button>
         </form>
+
+        <GoogleSignInButton onError={setError} text="signup_with" />
 
         <p className="mt-5 text-center text-xs text-slate-500">
           Вже є акаунт?{' '}

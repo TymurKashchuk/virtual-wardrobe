@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
+import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { useAuth } from '../context/useAuth'
 
 export function LoginPage() {
@@ -102,6 +103,8 @@ export function LoginPage() {
             {isSubmitting ? 'Входимо...' : 'Увійти'}
           </button>
         </form>
+
+        <GoogleSignInButton onError={setError} text="signin_with" />
 
         <p className="mt-5 text-center text-xs text-slate-500">
           Ще немає акаунту?{' '}
