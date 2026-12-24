@@ -319,18 +319,25 @@ def generate_outfit_with_gemini(
         raise TryOnProviderBusyError("GEMINI_API_KEY is not configured.")
 
     model = os.getenv("GEMINI_TRYON_MODEL", DEFAULT_GEMINI_TRYON_MODEL).strip() or DEFAULT_GEMINI_TRYON_MODEL
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    # Vertex AI Express Mode keys start with "AQ." and target aiplatform.googleapis.com
+    if api_key.startswith("AQ."):
+        url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"
+        provider_label = "Vertex AI Express"
+    else:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        provider_label = "Gemini API"
+
     payload = _build_gemini_tryon_payload(person_image, garment_images, garment_descriptions)
 
     try:
         with httpx.Client(timeout=90.0) as client:
             response = client.post(url, params={"key": api_key}, json=payload)
     except httpx.TimeoutException as exc:
-        raise TryOnProviderBusyError("Gemini Image API timed out.") from exc
+        raise TryOnProviderBusyError(f"{provider_label} timed out.") from exc
     except Exception as exc:
-        raise TryOnProviderBusyError(f"Gemini Image API connection error: {exc}") from exc
+        raise TryOnProviderBusyError(f"{provider_label} connection error: {exc}") from exc
 
-    return _parse_gemini_image_response(response, "Gemini API")
+    return _parse_gemini_image_response(response, provider_label)
 
 
 def generate_full_outfit_tryon(

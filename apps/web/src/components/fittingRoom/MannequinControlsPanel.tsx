@@ -6,7 +6,7 @@ import {
   MannequinBodyType,
   type MannequinDto,
 } from '../../api/types'
-import type { MannequinParams } from './mannequinProportions'
+import type { MannequinParams } from './mannequinMorphs'
 
 export interface MannequinDraft extends MannequinParams {
   name: string
