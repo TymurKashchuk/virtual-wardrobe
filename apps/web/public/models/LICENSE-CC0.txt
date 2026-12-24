@@ -1,0 +1,27 @@
+MakeHuman 3D Mannequin & Clothing Templates (CC0 1.0 Universal)
+================================================================
+
+All binary glTF 2.0 (.glb) assets in this directory were generated via
+`scripts/build_makehuman_glb.py` from official MakeHuman (hm08) CC0 1.0 Public
+Domain assets:
+
+- Base human mesh & morph targets: makehumancommunity/makehuman (CC0)
+- Clothing templates (.obj + .mhclo): MakeHuman Community Asset Repository (CC0)
+  - tshirt:   Loosed T-shirt (#416)
+  - sweater:  Fisherman Sweater (#1187)
+  - hoodie:   hooded_cardigan (#674)
+  - shirt:    Male Polo Shirt (#2909)
+  - pants:    Bootcut Jeans (#807)
+  - shorts:   Jean Shorts (#2800)
+  - skirt:    Mini Skirt 01 (#129)
+  - dress:    Shift Dress (#1724)
+  - jacket:   Jacket_T01 (#2953)
+  - coat:     Male Crude Labcoat (#1412)
+  - sneakers: MJ Cloth Shoes (#1700)
+  - shoes:    Men's Loafers (#1732)
+  - headwear: Low poly Beanie (#232)
+  - eyewear:  Optical Glasses (#928)
+  - bag:      Rucksack / backpack (#316)
+
+License: Creative Commons Zero v1.0 Universal (Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
