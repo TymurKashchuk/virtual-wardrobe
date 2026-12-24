@@ -38,22 +38,35 @@ FRONT_PRINT_GARMENTS = {"tshirt", "sweater", "hoodie", "shirt", "dress", "jacket
 
 # Outward normal inflation (meters) to guarantee zero body z-fighting and clean outerwear layering
 GARMENT_NORMAL_OFFSET: dict[str, float] = {
-    "tshirt": 0.0045,
-    "sweater": 0.0045,
-    "shirt": 0.0030,
-    "hoodie": 0.0038,
-    "dress": 0.0024,
-    "jacket": 0.0055,
-    "coat": 0.0065,
-    "pants": 0.0020,
-    "shorts": 0.0020,
-    "skirt": 0.0022,
-    "sneakers": 0.0015,
-    "shoes": 0.0015,
-    "headwear": 0.0020,
+    "tshirt": 0.0055,
+    "sweater": 0.0055,
+    "shirt": 0.0045,
+    "hoodie": 0.0060,
+    "dress": 0.0035,
+    "jacket": 0.0095,
+    "coat": 0.0110,
+    "pants": 0.0012,
+    "shorts": 0.0012,
+    "skirt": 0.0015,
+    "sneakers": 0.0100,
+    "shoes": 0.0095,
+    "headwear": 0.0030,
     "eyewear": 0.0,
     "bag": 0.0,
 }
+
+# Tops get extra smooth hem clearance over pants waistbands & belt loops
+TOP_HEM_EXTRA_OFFSET: dict[str, float] = {
+    "tshirt": 0.0130,
+    "sweater": 0.0130,
+    "shirt": 0.0120,
+    "hoodie": 0.0140,
+    "jacket": 0.0120,
+    "coat": 0.0120,
+}
+
+# Bottoms slightly tuck their top waistband (top 7cm) to keep belt loops under tops
+WAISTBAND_TUCK_GARMENTS = {"pants", "shorts", "skirt"}
 
 
 @dataclass
@@ -618,6 +631,19 @@ def main() -> None:
                 delta_m[:, 1] -= (min_y_male_dm - min_y_female_dm) * MH_TO_METERS
             c_morphs_m.append(delta_m)
 
+        # Trim built-in tall sock tube from MakeHuman system sneakers so they render as clean low-top sneakers
+        if code == "sneakers":
+            tris_raw = g_obj.tri_v
+            tri_max_y = c_base_m[tris_raw, 1].max(axis=1)
+            keep_tris = tri_max_y <= 0.115
+            if np.any(keep_tris):
+                g_obj = ObjMesh(
+                    vertices=g_obj.vertices,
+                    uvs=g_obj.uvs,
+                    tri_v=g_obj.tri_v[keep_tris],
+                    tri_vt=g_obj.tri_vt[keep_tris],
+                )
+
         # Compact to vertices referenced by triangles
         used_g = np.unique(g_obj.tri_v)
         remap_g = np.full(len(c_base_m), -1, dtype=np.int32)
@@ -628,10 +654,27 @@ def main() -> None:
         g_morphs = [d[used_g] for d in c_morphs_m]
         g_norm = compute_vertex_normals(g_pos, g_idx)
 
-        # Apply slight outward push along vertex normals to eliminate skin poke-through
+        # Apply outward push along vertex normals to eliminate skin poke-through & waistband clipping
         push = GARMENT_NORMAL_OFFSET.get(code, 0.002)
-        if push > 0:
-            g_pos = (g_pos + g_norm * push).astype(np.float32)
+        per_vert_push = np.full((len(g_pos), 1), push, dtype=np.float32)
+
+        y_min_g = float(g_pos[:, 1].min())
+        y_max_g = float(g_pos[:, 1].max())
+        y_span_g = max(0.05, y_max_g - y_min_g)
+
+        # Extra smooth flare at lower hem of tops so jeans belt loops never poke through
+        hem_extra = TOP_HEM_EXTRA_OFFSET.get(code, 0.0)
+        if hem_extra > 0:
+            # Smoothly ramp from 0 at 45% up from hem to hem_extra at bottom hem
+            t_hem = np.clip((0.45 - (g_pos[:, 1] - y_min_g) / y_span_g) / 0.45, 0.0, 1.0)
+            per_vert_push += (t_hem * t_hem * hem_extra).reshape(-1, 1).astype(np.float32)
+
+        # Gently tuck the top 7cm waistband of pants/shorts/skirt inward
+        if code in WAISTBAND_TUCK_GARMENTS:
+            t_waist = np.clip((g_pos[:, 1] - (y_max_g - 0.07)) / 0.07, 0.0, 1.0)
+            per_vert_push -= (t_waist * 0.0045).reshape(-1, 1).astype(np.float32)
+
+        g_pos = (g_pos + g_norm * per_vert_push).astype(np.float32)
 
         if code in FRONT_PRINT_GARMENTS:
             src_map, g_uv, g_idx, _ = build_front_chest_uvs(g_pos, g_norm, g_idx)

@@ -17,7 +17,7 @@ Domain assets:
   - dress:    Shift Dress (#1724)
   - jacket:   Jacket_T01 (#2953)
   - coat:     Male Crude Labcoat (#1412)
-  - sneakers: MakeHuman System Laced Sneakers (shoes03)
+  - sneakers: MakeHuman System Athletic Sneakers (shoes06)
   - shoes:    Men's Loafers (#1732)
   - headwear: Low poly Beanie (#232)
   - eyewear:  Optical Glasses (#928)
