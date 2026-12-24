@@ -7,7 +7,7 @@ Domain assets:
 
 - Base human mesh & morph targets: makehumancommunity/makehuman (CC0)
 - Clothing templates (.obj + .mhclo): MakeHuman Community Asset Repository (CC0)
-  - tshirt:   Loosed T-shirt (#416)
+  - tshirt:   Classic Crew-Neck T-shirt (#246)
   - sweater:  Fisherman Sweater (#1187)
   - hoodie:   hooded_cardigan (#674)
   - shirt:    Male Polo Shirt (#2909)
@@ -17,7 +17,7 @@ Domain assets:
   - dress:    Shift Dress (#1724)
   - jacket:   Jacket_T01 (#2953)
   - coat:     Male Crude Labcoat (#1412)
-  - sneakers: MJ Cloth Shoes (#1700)
+  - sneakers: MakeHuman System Laced Sneakers (shoes03)
   - shoes:    Men's Loafers (#1732)
   - headwear: Low poly Beanie (#232)
   - eyewear:  Optical Glasses (#928)

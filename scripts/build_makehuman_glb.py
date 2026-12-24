@@ -38,9 +38,9 @@ FRONT_PRINT_GARMENTS = {"tshirt", "sweater", "hoodie", "shirt", "dress", "jacket
 
 # Outward normal inflation (meters) to guarantee zero body z-fighting and clean outerwear layering
 GARMENT_NORMAL_OFFSET: dict[str, float] = {
-    "tshirt": 0.0020,
-    "sweater": 0.0030,
-    "shirt": 0.0022,
+    "tshirt": 0.0045,
+    "sweater": 0.0045,
+    "shirt": 0.0030,
     "hoodie": 0.0038,
     "dress": 0.0024,
     "jacket": 0.0055,
