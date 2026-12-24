@@ -1,11 +1,11 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { Suspense, type ReactNode, useRef, useState } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { RotateCcw } from 'lucide-react'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { MannequinAppearance } from '../../api/types'
 import { MannequinMesh } from './MannequinMesh'
-import type { MannequinParams } from './mannequinProportions'
+import type { MannequinParams } from './mannequinMorphs'
 
 interface FittingRoomCanvasProps {
   params: MannequinParams
@@ -69,24 +69,27 @@ export function FittingRoomCanvas({
   }
 
   const isDarkMannequin = params.appearance === MannequinAppearance.Dark
-  const stageBg = isDarkMannequin ? '#f1f5f9' : '#e2e8f0'
-  const pedestalColor = isDarkMannequin ? '#cbd5e1' : '#cbd5e1'
+  const stageBg = isDarkMannequin ? '#f1f5f9' : '#e8edf3'
+  const pedestalColor = isDarkMannequin ? '#cbd5e1' : '#d5dce6'
 
   return (
     <div className="relative h-[520px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-inner sm:h-[600px]">
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 1.08, 3.05], fov: 36 }}
+        camera={{ position: [0, 1.04, 3.1], fov: 36 }}
         gl={{ antialias: true, powerPreference: 'default' }}
       >
         <color attach="background" args={[stageBg]} />
-        <ambientLight intensity={0.45} />
-        <hemisphereLight args={['#ffffff', '#64748b', 0.4]} />
-        <directionalLight position={[2.8, 4.2, 3.2]} intensity={0.9} />
-        <directionalLight position={[-2.5, 2.5, -2.5]} intensity={0.35} />
+        <ambientLight intensity={0.55} />
+        <hemisphereLight args={['#ffffff', '#94a3b8', 0.55]} />
+        <directionalLight position={[2.4, 3.8, 3.6]} intensity={1.15} color="#fffbf5" />
+        <directionalLight position={[-2.6, 2.2, 2.2]} intensity={0.55} color="#eef2ff" />
+        <directionalLight position={[0, 3.0, -3.2]} intensity={0.85} color="#ffffff" />
 
         <group position={[0, 0, 0]}>
-          <MannequinMesh params={params} />
+          <Suspense fallback={null}>
+            <MannequinMesh params={params} />
+          </Suspense>
           {children}
         </group>
 
